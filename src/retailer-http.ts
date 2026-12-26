@@ -43,7 +43,7 @@ export class RetailerRequestError extends Error {
   }
 }
 async function document(url: URL, irelandVAT = false): Promise<string> {
-  const at = Math.max(Date.now(), (slots.get(url.origin) ?? 0) + (url.hostname === "www.runningwarehouse.com" ? 5000 : url.hostname === "www.fleetfeet.com" ? 2000 : 1000));
+  const at = Math.max(Date.now(), (slots.get(url.origin) ?? 0) + (url.hostname === "www.runningwarehouse.com" ? 5000 : url.hostname === "www.fleetfeet.com" ? 2000 : url.hostname === "www.hibbett.com" ? 4000 : 1000));
   slots.set(url.origin, at);
   if (at > Date.now()) await Bun.sleep(at - Date.now());
   let status: number, text: string;

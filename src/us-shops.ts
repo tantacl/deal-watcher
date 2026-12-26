@@ -9,20 +9,25 @@ const kids = (title: string) =>
 // Boots and sandals are named by what they are; other shoes by their use.
 export const shoeType = (text: string) =>
   /\b(boots?|booties|chukkas?)\b/i.test(text) ? 'boots' : /\b(sandals?|slides?|flip[ -]?flops?|clogs?|slippers?)\b/i.test(text) ? 'sandals' : /\btrail\b/i.test(text) ? 'trail' : 'unknown';
-const brandNames: Record<string, string> = { 'HOKA ONE ONE': 'HOKA', 'KSWISS-US': 'K-SWISS', STEVEMADDEN: 'STEVE MADDEN', 'JORDAN BRAND': 'JORDAN', 'AIR JORDAN': 'JORDAN', UNDERARMOUR: 'UNDER ARMOUR', DCSHOECO: 'DC SHOES', DCSHOECOUSA: 'DC SHOES', NEWBALANCE: 'NEW BALANCE' };
+const brandNames: Record<string, string> = { 'HOKA ONE ONE': 'HOKA', 'KSWISS-US': 'K-SWISS', STEVEMADDEN: 'STEVE MADDEN', 'JORDAN BRAND': 'JORDAN', 'AIR JORDAN': 'JORDAN', UNDERARMOUR: 'UNDER ARMOUR', DCSHOECO: 'DC SHOES', DCSHOECOUSA: 'DC SHOES', NEWBALANCE: 'NEW BALANCE', 'ON RUNNING': 'ON', 'ADIDAS ORIGINALS': 'ADIDAS', 'ADIDAS Y-3': 'Y-3', 'NIKE SB': 'NIKE', 'CLARKS ORIGINALS': 'CLARKS', 'DR MARTENS': 'DR. MARTENS', LEVIS: 'LEVI’S', "LEVI'S": 'LEVI’S' };
 export const brandName = (vendor: string) => brandNames[vendor.trim().toUpperCase()] ?? vendor.trim().toUpperCase();
 const notColor = /^(?:(?:wo)?m[ae]n[’']?s?|unisex|kids|gs|ps|td|(?:extra )?wide|narrow|[24]?e|d|b)$/i;
+const slug = (s: string) => s.normalize('NFKD').toLowerCase().replace(/[’'™®©\u0300-\u036f]|tm\b/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 // Many shops make each color its own product and name the color in the title.
 export function namedColor(p: Product, where: Source['color']): { title: string; color: string } {
   const title = p.title.replace(/\s+/g, ' ').trim(),
     split = (pattern: RegExp) => { const m = title.match(pattern); return m && !notColor.test(m[2].trim()) ? { title: m[1].trim(), color: m[2].trim() } : { title, color: '' }; };
   if (where === 'parentheses') return split(/^(.+?)\s*\(([^()]+)\)$/);
-  if (where === 'dash') return split(/^(.+)\s[-–]\s+([^–]+?)$/);
+  if (where === 'dash') { const found = split(/^(.+)\s[-–]\s+([^–]+?)$/); return found.color ? found : split(/^(.+?)\s+["“]([^"”]+\s\/\s[^"”]+)["”]$/); }
   if (where === 'in') return split(/^(.+?)\s+in\s+(.+)$/i);
   if (where === 'pipes') { const parts = title.split('|').map((s) => s.trim()); return parts.length === 3 ? { title: `${parts[1]}${/-X?W$/.test(parts[0]) ? (parts[0].endsWith('XW') ? ' Extra Wide' : ' Wide') : ''}`, color: parts[2] } : { title, color: '' }; }
+  // "billfish-boat-shoe-dark-brown" for a shoe called Billfish Boat Shoe.
+  if (where === 'link') { const name = slug(title); return { title, color: p.handle.startsWith(`${name}-`) ? p.handle.slice(name.length + 1).replace(/-?\d+$/, '').replaceAll('-', ' ').replace(/(^|\s)[a-z]/g, (c) => c.toUpperCase()) : '' }; }
+  // The description opens with "Brown Shoes".
+  if (where === 'description') return { title, color: String(p.body_html ?? '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().match(/^([A-Z][a-z]+(?:(?:\s|\s?\/\s?|\s?-\s?)[A-Z][a-z]+){0,4}) (?:Shoes|Boots|Sneakers|Slides|Sandals|Clogs|Mules)\b/)?.[1] ?? '' };
   if (where === 'tag') {
     const tags = Array.isArray(p.tags) ? p.tags : String(p.tags ?? '').split(',');
-    for (const t of tags) { const m = String(t).trim().match(/^colordescription_(.+)$/i) ?? String(t).match(/~\s*Color::\s*(.+)$/i); if (m) return { title, color: m[1].trim() }; }
+    for (const t of tags) { const m = String(t).trim().match(/^(?:colordescription_|maincolor-)(.+)$/i) ?? String(t).match(/~\s*Color::\s*(.+)$/i); if (m) return { title, color: m[1].trim() }; }
   }
   return { title, color: '' };
 }
@@ -192,6 +197,7 @@ export async function verifyUs(offer: Offer, source: Source, now: string): Promi
     vendor: data.vendor,
     tags: data.tags,
     product_type: data.type ?? '',
+    body_html: data.description ?? '',
     handle: data.handle,
     options: (data.options ?? []).map((o: any, i: number) => (typeof o === 'string' ? { name: o, position: i + 1 } : o)),
     images: (data.images ?? []).map((i: any) => (typeof i === 'string' ? { src: i } : i)),

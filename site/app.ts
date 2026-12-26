@@ -1,7 +1,7 @@
 // The whole page. It reads and writes one private GitHub repository through
 // GitHub's own interface; there is no other server.
 import { anyPrice, discount, freshCutoff, matches, money, type Offer } from '../src/types';
-import { asWatch, inSize, maxWatches, watchProblem, type Group, type Results, type SavedWatch, type Settings } from '../src/saved';
+import { asWatch, inSize, maxWatches, urlFor, watchProblem, type Group, type Results, type SavedWatch, type Settings } from '../src/saved';
 import { colorway } from '../src/colorway';
 import { nextCheck, setTimeZone } from '../src/schedule';
 import { shoeIdentity } from '../src/shoe-identity';
@@ -158,7 +158,7 @@ function renderDeals() {
   $('#deal-count').textContent = `${list.length} ${list.length === 1 ? 'shoe' : 'shoes'}`;
   $('#deals').innerHTML = list.length
     ? list.slice(0, shown).map(([o, ...others]) => {
-        const link = (g: Group) => (size !== 'any' ? (g.sizeUrls?.[size] ?? g.url) : g.url);
+        const link = (g: Group) => (size !== 'any' ? urlFor(g, size) : g.url);
         const sizes = size !== 'any' ? `US ${size}` : `US ${o.sizes.slice(0, 7).join(', ')}${o.sizes.length > 7 ? ` and ${o.sizes.length - 7} more` : ''}`;
         return `<article class="card deal">${picture(o, 720, `<span class="tag">${o.discount}% off</span>`)}<div class="deal-body"><h3>${esc(shoeTitle(o))}</h3><p class="soft">${esc(fits[o.fit])} · ${esc(sizes)}${esc(widthLabel(o.width))}</p><p class="big">${priceLine(o)}</p><p class="soft">${esc(storeName(o.source_id))}${o.colour ? ` · ${esc(colorway(o.colour))}` : ''}</p>${sizeUnconfirmed(o.source_id) ? `<p class="soft">${esc(storeName(o.source_id))} doesn’t say which sizes are left.</p>` : ''}${others.length ? `<details><summary>${others.length} More ${others.length === 1 ? 'Price' : 'Prices'}</summary>${others.slice(0, 20).map((g) => offerRow({ o: { ...g, url: link(g) }, good: false }, false)).join('')}</details>` : ''}<div class="actions"><button data-watch-offer="${esc(o.id)}">Watch</button><a class="button primary" href="${href(link(o))}" target="_blank" rel="noopener noreferrer">Shop</a></div></div></article>`;
       }).join('')
@@ -261,6 +261,8 @@ form.addEventListener('submit', async (event) => {
     id: editing?.id ?? crypto.randomUUID(), kind, query: kind === 'model' ? input('model').value.trim().replace(/\s+/g, ' ') : kind === 'brand' ? input('brand').value : '', category: kind === 'category' ? input('category').value : 'any',
     fit: input('fit').value, size: input('size').value, width: input('width').value, budget: budget ? Math.round(Number(budget) * 100) : anyPrice, min_discount: Number(input('min_discount').value || 0), active: editing?.active ?? 1, created_at: editing?.created_at ?? new Date().toISOString(),
   };
+  // Watching a different shoe or size starts over: it hasn't been looked up yet.
+  if (editing && (['kind', 'query', 'category', 'fit', 'size', 'width'] as const).some((k) => editing![k] !== w[k])) w.created_at = new Date().toISOString();
   const problem = watchProblem(w) ?? (!editing && watches.length >= maxWatches ? `You can keep up to ${maxWatches} watches. Remove one first.` : null);
   $('#watch-error').textContent = problem ?? '';
   if (problem) return;

@@ -28,7 +28,7 @@ export const sources:Shop[] = [
 ];
 // This app watches US shops. Without MARKET it runs the original Irish and EU list.
 export const shopsFor=(env:Pick<Env,'MARKET'>)=>sources.filter(s=>(shopRegion(s.id)==='US')===(env.MARKET==='US'));
-export interface Product { id:number; title:string; vendor:string; tags:string[]|string; product_type:string; handle:string; options:{name:string;position:number}[]; images:{src:string}[]; variants:{id:number;price:string;compare_at_price:string|null;available:boolean;option1:string|null;option2:string|null;option3:string|null;featured_image?:{src:string}|null}[]; }
+export interface Product { id:number; title:string; vendor:string; tags:string[]|string; product_type:string; body_html?:string|null; handle:string; options:{name:string;position:number}[]; images:{src:string}[]; variants:{id:number;price:string;compare_at_price:string|null;available:boolean;option1:string|null;option2:string|null;option3:string|null;featured_image?:{src:string}|null}[]; }
 export function validProductHandle(value:unknown):value is string{return typeof value==='string'&&value.length<=200&&/^[\p{L}\p{N}\p{S}][\p{L}\p{N}\p{M}\p{S}_-]*$/u.test(value);}
 export function cents(value:unknown):number|null {if(typeof value!=='string'||!/^\d+(?:\.\d{1,2})?$/.test(value))return null;const [whole,fraction='']=value.split('.');const n=Number(whole)*100+Number(fraction.padEnd(2,'0'));return Number.isSafeInteger(n)&&n>0&&n<=150000?n:null;}
 export function isProduct(value:unknown):value is Product {

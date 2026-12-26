@@ -8,7 +8,7 @@ export interface Shop {
   collections: string[];
   sizeSystem: string;
   // Where the shop writes the color when it isn't one of the shoe's options.
-  color?: 'parentheses' | 'dash' | 'in' | 'pipes' | 'tag';
+  color?: 'parentheses' | 'dash' | 'in' | 'pipes' | 'tag' | 'link' | 'description';
 }
 const feed = (id: string, name: string, url: string, collections: string[], color?: Shop['color']): Shop => ({ id, name, url, adapter: 'shopify-us', collections, sizeSystem: 'US', color });
 const pages = (id: string, name: string, url: string): Shop => ({ id, name, url, adapter: 'pages', collections: [], sizeSystem: 'US' });
@@ -20,19 +20,19 @@ export const feedStores: Shop[] = [
   feed('shoebacca', 'Shoebacca', 'https://www.shoebacca.com', ['mens-sneakers-on-sale'], 'tag'),
   feed('oneness', 'Oneness Boutique', 'https://www.onenessboutique.com', ['mens-shoes'], 'in'),
   feed('sneakerpolitics', 'Sneaker Politics', 'https://sneakerpolitics.com', ['mens-sneakers', 'footwear'], 'dash'),
-  feed('extrabutter', 'Extra Butter', 'https://extrabutterny.com', ['mens-footwear']),
+  feed('extrabutter', 'Extra Butter', 'https://extrabutterny.com', ['mens-footwear'], 'description'),
   feed('feature', 'Feature', 'https://feature.com', ['mens-footwear'], 'dash'),
   feed('undefeated', 'Undefeated', 'https://undefeated.com', ['mens-footwear'], 'dash'),
   feed('concepts', 'Concepts', 'https://cncpts.com', ['mens-footwear', 'mens-footwear-sale'], 'parentheses'),
   feed('bodega', 'Bodega', 'https://bdgastore.com', ['mens-footwear']),
   feed('kith', 'Kith', 'https://kith.com', ['footwear-sale'], 'dash'),
-  feed('amamaniere', 'A Ma Maniére', 'https://www.a-ma-maniere.com', ['footwear']),
-  feed('socialstatus', 'Social Status', 'https://www.socialstatuspgh.com', ['footwear']),
+  feed('amamaniere', 'A Ma Maniére', 'https://www.a-ma-maniere.com', ['footwear'], 'tag'),
+  feed('socialstatus', 'Social Status', 'https://www.socialstatuspgh.com', ['footwear'], 'tag'),
   feed('lapstone', 'Lapstone & Hammer', 'https://www.lapstoneandhammer.com', ['mens-footwear'], 'dash'),
   feed('reebok', 'Reebok', 'https://www.reebok.com', ['mens-shoes']),
   feed('colehaan', 'Cole Haan', 'https://www.colehaan.com', ['mens-shoes']),
   feed('stevemadden', 'Steve Madden', 'https://www.stevemadden.com', ['mens-sneakers', 'mens-boots', 'mens-sandals']),
-  feed('sperry', 'Sperry', 'https://www.sperry.com', ['men-footwear']),
+  feed('sperry', 'Sperry', 'https://www.sperry.com', ['men-footwear'], 'link'),
   feed('dcshoes', 'DC Shoes', 'https://www.dcshoes.com', ['mens-shoes']),
   feed('kswiss', 'K-Swiss', 'https://kswiss.com', ['mens-shoes'], 'pipes'),
   feed('allbirds', 'Allbirds', 'https://www.allbirds.com', ['mens-sneakers'], 'dash'),

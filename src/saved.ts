@@ -33,6 +33,16 @@ export function watchProblem(w: SavedWatch): string | null {
   return null;
 }
 export const asWatch = (w: SavedWatch): Watch => ({ ...w, active: w.active ? 1 : 0, owner_id: 'local', email: 'me', size_system: 'US', colour: '', consent_at: w.created_at });
+// Most stores' links differ only in a variant number per size; only that is saved.
+export function pack<T extends { url: string; sizeUrls?: Record<string, string> }>(g: T): T {
+  const shared = g.url.replace(/variant=\d+$/, 'variant=');
+  const sizeUrls = Object.fromEntries(Object.entries(g.sizeUrls ?? {}).map(([size, url]) => [size, shared !== g.url && url.startsWith(shared) && /^\d+$/.test(url.slice(shared.length)) ? url.slice(shared.length) : url]));
+  return { ...g, sizeUrls };
+}
+export function urlFor(g: { url: string; sizeUrls?: Record<string, string> }, size: string): string {
+  const own = g.sizeUrls?.[size] ?? g.url;
+  return /^\d+$/.test(own) ? g.url.replace(/variant=\d+$/, `variant=${own}`) : own;
+}
 // One entry per size again, for matching.
 export const inSize = (groups: Group[], size: string): Offer[] =>
-  groups.filter((g) => g.sizes.includes(size)).map((g) => ({ ...g, size, url: g.sizeUrls?.[size] ?? g.url }));
+  groups.filter((g) => g.sizes.includes(size)).map((g) => ({ ...g, size, url: urlFor(g, size) }));

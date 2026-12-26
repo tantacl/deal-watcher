@@ -1,7 +1,7 @@
 <p align="center"><img src="public/icons/icon-192.png" width="96" alt="A maroon pixel octopus in five colorful running shoes"></p>
 <h1 align="center">Shoe Deal Watcher</h1>
 
-Watches US running stores for specific shoes in specific sizes, and alerts you when one meets your maximum price, your minimum discount, or both.
+Watches US shoe stores and brand sites for specific shoes in specific sizes, and alerts you when one meets your maximum price, your minimum discount, or both.
 
 **Open it:** https://tantacl.github.io/deal-watcher/
 
@@ -18,7 +18,20 @@ Everything runs on GitHub. No PC, server, AI service or paid subscription is inv
 
 Each check reads the stores, compares every color in your size with your watches, confirms the price and stock once more, and then sends the alert. You hear about a shoe again only if its price drops further, or after 30 days.
 
-Stores: Altra, Fleet Feet, Fit2Run, Heartbreak Hill Running Company, Luke’s Locker, Portland Running Company, Runners Plus and Running Warehouse. eBay and StockX join once their keys are added.
+## Stores
+
+- **Running stores:** Altra, Fleet Feet, Fit2Run, Heartbreak Hill Running Company, Luke’s Locker, Portland Running Company, Runners Plus and Running Warehouse.
+- **Shoe stores:** Champs Sports, DTLR, Foot Locker, Hibbett, Journeys, Rack Room Shoes, Shoe Palace, Shoebacca, WSS and Zappos.
+- **Sneaker boutiques:** A Ma Maniére, Bodega, Concepts, Extra Butter, Feature, Kith, Lapstone & Hammer, Oneness Boutique, Sneaker Politics, Social Status and Undefeated.
+- **Brand sites:** Allbirds, Clarks, Cole Haan, Crocs, DC Shoes, K-Swiss, Nike, OluKai, Puma, Reebok, Skechers, Sperry, Steve Madden and Under Armour.
+- **eBay and StockX** join once their keys are added.
+
+Good to know:
+
+- Nike and Puma don’t say which sizes are left, so their alerts ask you to check your size.
+- Champs, Clarks, Crocs, Fleet Feet, Foot Locker, Hibbett, Journeys, Rack Room, Skechers and Zappos are searched only for shoes you watch by name.
+- Nike, Puma and Under Armour are also read a part at a time, so their other markdowns show up on the Deals page.
+- Adidas, ASICS, Brooks, Converse, Dick’s, DSW, Famous Footwear, Finish Line, Hoka, JD Sports, New Balance, Timberland, UGG and Vans turn automated checks away. The app respects that; many of these brands are sold at the stores above.
 
 ## Using a new device
 
@@ -47,7 +60,7 @@ bun test
 bun run build:site
 ```
 
-Pushing to `main` runs the tests and publishes the page. The next check uses the new code. `cloud/check.yml` is a copy of the workflow in the private repository; the checks themselves start in `scripts/cloud-check.ts`, and the stores are listed in `src/sources.ts`.
+Pushing to `main` runs the tests and publishes the page. The next check uses the new code. `cloud/check.yml` is a copy of the workflow in the private repository; the checks themselves start in `scripts/cloud-check.ts`, and the stores are listed in `src/sources.ts` and `src/store-list.ts`.
 
 ## Credits
 

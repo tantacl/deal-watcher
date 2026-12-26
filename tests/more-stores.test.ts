@@ -3,6 +3,7 @@ import { gzipSync } from 'node:zlib';
 import { colorway } from '../src/colorway';
 import { alertIssue } from '../src/alert-issue';
 import { sources, type Product } from '../src/sources';
+import { pack, urlFor } from '../src/saved';
 import { feedStores, pageStores } from '../src/store-list';
 import { anyPrice, type Offer, type Watch } from '../src/types';
 import { chains, collectPages, fitWord, foundPage, sizesOf, toOffers, verifyPage } from '../src/us-pages';
@@ -31,6 +32,19 @@ describe('stores with a feed', () => {
     expect(read('kswiss', product('06613-039-XW | HYPERCOURT EXPRESS 2 | BLACK/WHITE/HIGH-RISE'))).toEqual(['HYPERCOURT EXPRESS 2 Extra Wide', 'Black/White/High-Rise']);
     expect(read('dtlr', product('Nike Air More Uptempo', { tags: ['colordescription_Black', 'gender_Men'] }))).toEqual(['Nike Air More Uptempo', 'Black']);
     expect(read('shoebacca', product('Suede Sneakers', { tags: 'Mens, SAPG::PUMA01 ~ Color::Off White' }))).toEqual(['Suede Sneakers', 'Off White']);
+  });
+  test('or in its link, tags or description', () => {
+    expect(one('sperry', product('Billfish™ 3-Eye Boat Shoe', { handle: 'billfish-3-eye-boat-shoe-dark-brown' })).colour).toBe('Dark Brown');
+    expect(one('sperry', product('Bahama', { handle: 'something-else' })).colour).toBe('');
+    expect(colorway(one('socialstatus', product('Adistar', { tags: ['mens', 'maincolor-brown/yellow'] })).colour)).toBe('Brown/Yellow');
+    const described = (body_html: string) => one('extrabutter', product('XT-Whisper', { body_html })).colour;
+    expect([described('<p>Brown Shoes</p><p>Light.</p>'), described('<p>The best Running Shoes</p>'), described('')]).toEqual(['Brown', '', '']);
+  });
+  test('size links are saved short and read back whole', () => {
+    const g = { url: 'https://a.test/products/x?variant=10', sizeUrls: { '9': 'https://a.test/products/x?variant=9', '12': 'https://b.test/y' } };
+    expect(pack(g).sizeUrls).toEqual({ '9': '9', '12': 'https://b.test/y' });
+    expect(['9', '11', '12'].map((s) => urlFor(pack(g), s))).toEqual([g.sizeUrls['9'], g.url, 'https://b.test/y']);
+    expect(urlFor(g, '9')).toBe(g.sizeUrls['9']);
   });
   test('a brand reads the same at every store', () => {
     expect(['Jordan Brand', 'JORDAN', 'SteveMadden', 'KSWISS-US'].map((vendor) => one('dtlr', product('Shoe', { vendor })).brand)).toEqual(['JORDAN', 'JORDAN', 'STEVE MADDEN', 'K-SWISS']);

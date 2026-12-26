@@ -12,7 +12,7 @@ import { groupOffers } from '../src/offer-groups';
 import { dispatchDigests, planDigests } from '../src/outbox';
 import { readPublicCatalogue } from '../src/public-catalogue';
 import { releaseUnsentRecommendations } from '../src/recommendations';
-import { asWatch, maxWatches, watchProblem, type Results, type SavedWatch } from '../src/saved';
+import { asWatch, maxWatches, pack, watchProblem, type Results, type SavedWatch } from '../src/saved';
 import { scan } from '../src/scan';
 import { browsed } from '../src/store-list';
 import { settledPages } from '../src/us-pages';
@@ -128,7 +128,7 @@ async function writeResults(sources: Awaited<ReturnType<typeof readPublicCatalog
   // rest out keeps it quick on a phone.
   const watches = (sqlite.query('SELECT * FROM watches').all() as Watch[]).map((w) => ({ ...w, active: 1, budget: anyPrice, min_discount: 0 })),
     wanted = (await currentDeals(env)).filter((o: Offer) => (o.reference_price ?? 0) > o.price || watches.some((w) => matches(w, o))),
-    offers = groupOffers(wanted).map(({ run_id, ...o }: any) => o as Results['offers'][number]);
+    offers = groupOffers(wanted).map(({ run_id, ...o }: any) => pack(o as Results['offers'][number]));
   for (const s of sources.filter((s) => s.status === 'planned' && s.adapter !== 'marketplace')) {
     const row = sqlite.query('SELECT error,last_attempt FROM sources WHERE id=?').get(s.id) as { error: string | null; last_attempt: string | null } | null;
     if (row?.error) Object.assign(s, { ...row, status: 'error' });
