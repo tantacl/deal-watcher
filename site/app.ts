@@ -1,7 +1,7 @@
 // The whole page. It reads and writes one private GitHub repository through
 // GitHub's own interface; there is no other server.
 import { anyPrice, discount, freshCutoff, matches, money, type Offer } from '../src/types';
-import { asWatch, inSize, maxWatches, twoPerColorway, urlFor, watchProblem, type Group, type Results, type SavedWatch, type Settings } from '../src/saved';
+import { asWatch, inSize, maxWatches, twoPerColorway, urlFor, watchTitle, watchProblem, type Group, type Results, type SavedWatch, type Settings } from '../src/saved';
 import { colorway } from '../src/colorway';
 import { nextCheck, setTimeZone } from '../src/schedule';
 import { shoeIdentity } from '../src/shoe-identity';
@@ -111,8 +111,8 @@ function ago(time: string) {
   return minutes < 1 ? 'just now' : minutes < 60 ? say(minutes, 'minute') : minutes < 2880 ? say(Math.floor(minutes / 60), 'hour') : say(Math.floor(minutes / 1440), 'day');
 }
 const terms = (w: SavedWatch) => [w.budget < anyPrice ? `${money(w.budget, 'USD')} or less` : '', w.min_discount ? `${w.min_discount}% off or more` : ''].filter(Boolean).join(' and ');
-const nameOf = (w: SavedWatch) => (w.kind === 'category' ? types[w.category] : w.query);
-const shoeTitle = (o: Offer) => o.title.replace(/\b(?:men[’']?s|women[’']?s)\b/gi, '').replace(/\s+(?:(?:road\s+)?running\s+)?shoes?$/i, '').replace(/\s+/g, ' ').trim();
+const nameOf = (w: SavedWatch) => (w.kind === 'category' ? types[w.category] : watchTitle(w.query));
+const shoeTitle = (o: Offer) => o.title.replace(/\b(?:men[’']?s|women[’']?s)\b/gi, '').replace(/\s+(?:(?:road\s+)?running\s+)?shoes?$/i, '').replace(/\s+/g, ' ').replace(/[\s–-]+$/, '').trim();
 // The two best prices for each color in the watch's size; `good` ones meet its terms.
 function findings(w: SavedWatch) {
   const watch = { ...asWatch(w), active: 1 };

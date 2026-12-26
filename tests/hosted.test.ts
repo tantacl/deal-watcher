@@ -3,7 +3,7 @@ import { alertIssue } from '../src/alert-issue';
 import { colorway } from '../src/colorway';
 import { sendMail } from '../src/mailer';
 import { groupOffers } from '../src/offer-groups';
-import { asWatch, inSize, twoPerColorway, watchProblem, type SavedWatch } from '../src/saved';
+import { asWatch, inSize, twoPerColorway, watchProblem, watchTitle, type SavedWatch } from '../src/saved';
 import { planDigests, dispatchDigests } from '../src/outbox';
 import { anyPrice, matches, type Env, type Offer } from '../src/types';
 import { memoryDatabase } from './memory-database';
@@ -73,4 +73,11 @@ describe('two results per colorway', () => {
     expect(kept([offer('a', 1, 'Black'), offer('b', 2, 'Black'), offer('c', 3, 'Black', 'Asics Superblast 2')])).toHaveLength(3);
     expect(kept([offer('a', 1, ''), offer('b', 2, ''), offer('c', 3, '')])).toHaveLength(3);
   });
+});
+
+test('a watch that skips a version is still called by its plain name', () => {
+  expect(['Hoka Skyward X -2', 'Hoka Skyward X 2', 'Asics GT-2000 14', '-2'].map(watchTitle)).toEqual(['Hoka Skyward X', 'Hoka Skyward X 2', 'Asics GT-2000 14', '-2']);
+  // The skipped version itself still counts.
+  const w = { ...asWatch({ ...watch, query: 'Hoka Skyward X -2' }) };
+  expect([matches(w, offer({ title: 'Hoka Skyward X', brand: 'HOKA' })), matches(w, offer({ title: 'Hoka Skyward X 2', brand: 'HOKA' }))]).toEqual([true, false]);
 });

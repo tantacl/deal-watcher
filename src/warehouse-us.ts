@@ -1,3 +1,4 @@
+import { shoeType } from './shoe-type';
 import { matches, type Offer, type Watch } from './types';
 import { retailerPage } from './retailer-http';
 import { usSize, usWidth } from './us-sizes';
@@ -110,7 +111,7 @@ export function warehouseUsOffers(html: string, url: string, now: string): Offer
         product_id: product,
         title: `${model} ${entry.fit === 'women' ? 'Women’s' : entry.fit === 'men' ? 'Men’s' : 'Kids’'} Shoes`,
         brand,
-        category: /\btrail\b/i.test(model) ? 'trail' : 'unknown',
+        category: shoeType(model, brand, 'rwus'),
         fit: entry.fit,
         size_system: 'US',
         size: entry.size,

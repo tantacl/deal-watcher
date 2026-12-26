@@ -1,3 +1,4 @@
+import { shoeType } from './shoe-type';
 import { StoreUnavailableError } from './sources';
 import type { Env, Offer, Watch } from './types';
 import { usSize, usWidth, widthInTitle } from './us-sizes';
@@ -120,7 +121,7 @@ export function ebayOffer(item: EbayItem, name: string, without: string[], now: 
     product_id: item.itemId,
     title: titled(name, fit),
     brand: brandOf(item.brand || aspect(item, /^brand$/i), name),
-    category: 'unknown',
+    category: shoeType(name, brandOf(item.brand || aspect(item, /^brand$/i), name), 'ebay'),
     fit,
     size_system: 'US',
     size: sized,
@@ -295,7 +296,7 @@ async function collectStockx(env: Env, watches: Watch[], now: string) {
         product_id: `${p.productId}.${variant}`,
         title: titled(name, fit),
         brand: brandOf(p.brand, name),
-        category: 'unknown',
+        category: shoeType(name, brandOf(p.brand, name), 'stockx'),
         fit,
         size_system: 'US',
         size: watch.size,

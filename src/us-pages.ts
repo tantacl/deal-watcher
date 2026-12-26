@@ -2,7 +2,8 @@ import { matches, type Offer, type Watch } from './types';
 import { retailerPage, RetailerRequestError } from './retailer-http';
 import { StoreUnavailableError } from './sources';
 import { browsed, type Shop } from './store-list';
-import { brandName, shoeType } from './us-shops';
+import { shoeType } from './shoe-type';
+import { brandName } from './us-shops';
 import { usSize, usWidth, widthInTitle } from './us-sizes';
 // Stores without a product feed. Their site map names every shoe; only pages
 // for watched shoes, plus a turn-by-turn part of some brands' own shoes, are opened.
@@ -249,7 +250,7 @@ const nameMatches = (w: Watch, id: string, url: string, found: Found, now: strin
   matches({ ...w, colour: '', min_discount: 0, budget: 1 }, { id: url, source_id: id, product_id: url, title: found.name, brand: '', category: w.category, fit: found.fit, size_system: 'US', size: w.size, width: w.width, colour: '', price: 1, reference_price: null, currency: 'USD', image: '', url, available: 1, checked_at: now });
 export function toOffers(source: Shop, url: string, rows: Row[], now: string): Offer[] {
   return rows.flatMap((r) => r.price === null || !r.width || !r.title ? [] : [{
-    id: `${source.id}:${r.key}`, source_id: source.id, product_id: new URL(url).pathname, title: r.title, brand: brandName(r.brand || source.name), category: shoeType(r.title), fit: r.fit, size_system: 'US', size: r.size, width: r.width,
+    id: `${source.id}:${r.key}`, source_id: source.id, product_id: new URL(url).pathname, title: r.title, brand: brandName(r.brand || source.name), category: shoeType(r.title, brandName(r.brand || source.name), source.id), fit: r.fit, size_system: 'US', size: r.size, width: r.width,
     colour: r.color, price: r.price, reference_price: r.list && r.list > r.price ? r.list : null, currency: 'USD', image: r.image.startsWith('https://') ? r.image : '', url: r.url, available: r.inStock ? 1 : 0, checked_at: now,
   }]);
 }

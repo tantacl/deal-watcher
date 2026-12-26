@@ -1,14 +1,12 @@
 import type { Offer } from './types';
 import { cents, isProduct, StoreUnavailableError, type Product, type sources } from './sources';
 import { retailerPage, RetailerRequestError } from './retailer-http';
+import { shoeType } from './shoe-type';
 import { usSize, usWidth, widthInTitle } from './us-sizes';
 type Source = (typeof sources)[number];
 const notShoes = /\b(socks?|insoles?|gaiters?|shoe ?laces|lace pack|shoe trees?|cleaner|cleaning kit|gift cards?|t-?shirts?|hoodies?|shorts|pants|jackets?|hats?|backpacks?|jibbitz)\b/i;
 const kids = (title: string) =>
   /\b(kids?|youth|junior|boys?|girls?|toddlers?|infants?|crib|(?:grade|pre)[ -]?school)\b/i.test(title.replace(/a few good kids/i, '')) || /\((?:GS|PS|TD)\)|\b(?:GS|TD)\b/.test(title);
-// Boots and sandals are named by what they are; other shoes by their use.
-export const shoeType = (text: string) =>
-  /\b(boots?|booties|chukkas?)\b/i.test(text) ? 'boots' : /\b(sandals?|slides?|flip[ -]?flops?|clogs?|slippers?)\b/i.test(text) ? 'sandals' : /\btrail\b/i.test(text) ? 'trail' : 'unknown';
 const brandNames: Record<string, string> = { 'HOKA ONE ONE': 'HOKA', 'KSWISS-US': 'K-SWISS', STEVEMADDEN: 'STEVE MADDEN', 'JORDAN BRAND': 'JORDAN', 'AIR JORDAN': 'JORDAN', UNDERARMOUR: 'UNDER ARMOUR', DCSHOECO: 'DC SHOES', DCSHOECOUSA: 'DC SHOES', NEWBALANCE: 'NEW BALANCE', 'ON RUNNING': 'ON', 'ADIDAS ORIGINALS': 'ADIDAS', 'ADIDAS Y-3': 'Y-3', 'NIKE SB': 'NIKE', 'CLARKS ORIGINALS': 'CLARKS', 'DR MARTENS': 'DR. MARTENS', LEVIS: 'LEVI’S', "LEVI'S": 'LEVI’S' };
 export const brandName = (vendor: string) => brandNames[vendor.trim().toUpperCase()] ?? vendor.trim().toUpperCase();
 const notColor = /^(?:(?:wo)?m[ae]n[’']?s?|unisex|kids|gs|ps|td|(?:extra )?wide|narrow|[24]?e|d|b)$/i;
@@ -44,7 +42,7 @@ export function normalizeUs(p: Product, source: Source, now: string, collection 
     // "Air Force 1 - Mens", and "PONCE BLACK" where the color is Black.
     titleFor = (color: string) => {
       const title = named.title.replace(/\s+-\s+(?:wo)?m[ae]n[’']?s$/i, ''), short = color && title.toLowerCase().endsWith(` ${color.toLowerCase()}`) ? title.slice(0, -color.length).trim() : title;
-      return /[a-z]{2}/i.test(short) ? short : title;
+      return (/[a-z]{2}/i.test(short) ? short : title).replace(/[\s–-]+$/, '');
     };
   const tags = (Array.isArray(p.tags) ? p.tags : String(p.tags ?? '').split(',')).map((t) =>
     String(t).trim().toLowerCase(),
@@ -68,12 +66,14 @@ export function normalizeUs(p: Product, source: Source, now: string, collection 
               ? 'women'
               : 'men'
             : section;
-  const type = shoeType(`${p.title} ${p.product_type}`);
+  const type = shoeType(`${p.title} ${p.product_type}`), running = shoeType(p.title, brandName(p.vendor), source.id);
   const category =
     type === 'boots' || type === 'sandals'
       ? type
       : has(/\btrail\b/i) || /trail/.test(collection) || tagged('trail')
       ? 'trail'
+      : running !== 'unknown'
+        ? running
       : tagged('racing')
         ? 'race'
         : tagged('stability') || tagged('support')

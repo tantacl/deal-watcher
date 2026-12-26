@@ -55,6 +55,8 @@ export function twoPerColorway<T>(list: T[], offer: (item: T) => Offer): T[] {
     return count <= 2;
   });
 }
+// "Skyward X -2" skips version 2, but is still called Skyward X.
+export const watchTitle = (query: string) => query.replace(/(^|\s)-\S+/g, ' ').replace(/\s+/g, ' ').trim() || query;
 // One entry per size again, for matching.
 export const inSize = (groups: Group[], size: string): Offer[] =>
   groups.filter((g) => g.sizes.includes(size)).map((g) => ({ ...g, size, url: urlFor(g, size) }));

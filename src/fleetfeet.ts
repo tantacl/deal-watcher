@@ -1,3 +1,4 @@
+import { shoeType } from './shoe-type';
 import { matches, type Offer, type Watch } from './types';
 import { retailerPage } from './retailer-http';
 import { usSize, usWidth } from './us-sizes';
@@ -88,7 +89,7 @@ export function fleetFeetOffers(html: string, url: string, now: string): Offer[]
           product_id: link.split('/').pop()!,
           title: `${name} ${fit === 'men' ? 'Men’s' : 'Women’s'} Shoes`,
           brand: String(product.brand.name).toUpperCase(),
-          category: /\btrail\b/i.test(name) ? 'trail' : 'unknown',
+          category: shoeType(name, String(product.brand.name).toUpperCase(), 'fleetfeet'),
           fit,
           size_system: 'US',
           size,
