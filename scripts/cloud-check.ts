@@ -14,8 +14,10 @@ import { readPublicCatalogue } from '../src/public-catalogue';
 import { releaseUnsentRecommendations } from '../src/recommendations';
 import { asWatch, maxWatches, watchProblem, type Results, type SavedWatch } from '../src/saved';
 import { scan } from '../src/scan';
+import { browsed } from '../src/store-list';
+import { settledPages } from '../src/us-pages';
 import { shopsFor } from '../src/sources';
-import { freshCutoff, type Env } from '../src/types';
+import { anyPrice, freshCutoff, matches, type Env, type Offer, type Watch } from '../src/types';
 const need = (name: string) => process.env[name] ?? (console.error(`${name} is missing`), process.exit(1));
 const watchesFile = resolve(need('WATCHES_FILE')),
   results = resolve(need('RESULTS_DIR')),
@@ -122,10 +124,18 @@ try {
   try { rmSync(work, { recursive: true, force: true }); } catch {}
 }
 async function writeResults(sources: Awaited<ReturnType<typeof readPublicCatalogue>>['sources'], live: Set<string>) {
-  const offers = groupOffers(await currentDeals(env));
+  // The page shows markdowns, and every color of a watched shoe. Leaving the
+  // rest out keeps it quick on a phone.
+  const watches = (sqlite.query('SELECT * FROM watches').all() as Watch[]).map((w) => ({ ...w, active: 1, budget: anyPrice, min_discount: 0 })),
+    wanted = (await currentDeals(env)).filter((o: Offer) => (o.reference_price ?? 0) > o.price || watches.some((w) => matches(w, o))),
+    offers = groupOffers(wanted).map(({ run_id, ...o }: any) => o as Results['offers'][number]);
   for (const s of sources.filter((s) => s.status === 'planned' && s.adapter !== 'marketplace')) {
     const row = sqlite.query('SELECT error,last_attempt FROM sources WHERE id=?').get(s.id) as { error: string | null; last_attempt: string | null } | null;
     if (row?.error) Object.assign(s, { ...row, status: 'error' });
+  }
+  // Brands read a part at a time keep the other parts' prices for a day.
+  for (const s of sources.filter((s) => browsed(s.id) && live.has(s.id))) {
+    offers.push(...(previous?.offers ?? []).filter((o) => o.source_id === s.id && !settledPages.has(`${s.id}:${o.product_id}`) && o.checked_at >= freshCutoff()));
   }
   // A shop that couldn't be read keeps its last prices for a day, clearly dated.
   // Marketplace prices may not be kept.

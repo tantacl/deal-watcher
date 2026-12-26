@@ -2,7 +2,8 @@ import {collectLifestyle,lifestyleStorefront} from './lifestyle';
 import type { Env, Offer } from './types';
 import {shopRegion} from './shops';
 import {collectUs} from './us-shops';
-export const sources = [
+import {feedStores,pageStores,type Shop} from './store-list';
+export const sources:Shop[] = [
  {id:'amphibian',name:'Amphibian King',url:'https://www.amphibianking.ie',adapter:'shopify',collections:['mens-running-shoes','womens-running-shoes'],sizeSystem:'UK'},
  {id:'runhub',name:'The Run Hub',url:'https://therunhub.ie',adapter:'shopify',collections:['all-footwear'],sizeSystem:'unknown'},
  {id:'elverys',name:'Elverys',url:'https://www.elverys.ie',adapter:'shopify',collections:['15-off-running-footwear','boys-running-footwear','girls-running-footwear'],sizeSystem:'unknown'},
@@ -22,6 +23,8 @@ export const sources = [
  {id:'ebay',name:'eBay',url:'https://www.ebay.com',adapter:'marketplace',collections:[],sizeSystem:'US'},
  {id:'stockx',name:'StockX',url:'https://stockx.com',adapter:'marketplace',collections:[],sizeSystem:'US'},
  {id:'portland',name:'Portland Running Company',url:'https://portlandrunning.com',adapter:'shopify-us',collections:['all-mens-shoes'],sizeSystem:'US'},
+ ...feedStores,
+ ...pageStores,
 ];
 // This app watches US shops. Without MARKET it runs the original Irish and EU list.
 export const shopsFor=(env:Pick<Env,'MARKET'>)=>sources.filter(s=>(shopRegion(s.id)==='US')===(env.MARKET==='US'));

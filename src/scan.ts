@@ -1,8 +1,9 @@
 import {retryTransient} from './transient';
-import type { Env, Offer } from './types';
+import type { Env, Offer, Watch } from './types';
 import { collect, shopsFor, StoreUnavailableError } from './sources';
 import { scheduleSlot } from './schedule';
 import {offerStatements,inventorySummary} from './snapshots';
+import {collectPages} from './us-pages';
 import {collectMarketplace,marketplaceReady} from './marketplaces';
 import {publicSourceStatement,publicFailureStatement,publicStateStatement,storedOffers,canRetainPublished} from './public-catalogue';
 const scanned=(env:Env)=>shopsFor(env).filter(s=>!['planned','twentyone','catalogue'].includes(s.adapter)&&marketplaceReady(env,s.id));
@@ -38,16 +39,16 @@ export async function scan(env:Env) {
    }
    const already=await env.DB.prepare('SELECT status FROM source_runs WHERE run_id=? AND source_id=?').bind(runId,source.id).first<{status:string}>();if(!refresh&&already&&['complete','partial','cached','unavailable'].includes(already.status)){reports.push({source:source.name,status:already.status});return;}
    // A US shop that refused us is left alone for 12 hours, whatever the slot.
-   if(['shopify-us','marketplace'].includes(source.adapter)){
+   if(['shopify-us','marketplace','pages'].includes(source.adapter)){
     const last=await env.DB.prepare('SELECT error,last_attempt FROM sources WHERE id=?').bind(source.id).first<{error:string|null;last_attempt:string|null}>();
     if(last?.error?.includes('paused:')&&last.last_attempt&&Date.parse(last.last_attempt)>Date.now()-12*3600000){reports.push({source:source.name,status:'unavailable',error:last.error});return;}
    }
    await env.DB.prepare('UPDATE sources SET last_attempt=? WHERE id=?').bind(now,source.id).run();
    try{
-    const {offers,complete,rejected,held}=await (source.adapter==='marketplace'?collectMarketplace(env,source,now):collect(source,now));if(!offers.length&&source.adapter!=='marketplace')throw new Error('No usable variants; previous snapshot kept');
+    const {offers,complete,rejected,held}=await (source.adapter==='marketplace'?collectMarketplace(env,source,now):source.adapter==='pages'?collectPages(source,(await env.DB.prepare("SELECT * FROM watches WHERE active=1 AND size_system='US'").all<Watch>()).results,now):collect(source,now));if(!offers.length&&!['marketplace','pages'].includes(source.adapter))throw new Error('No usable variants; previous snapshot kept');
     console.info('Source collected',{source:source.id,...inventorySummary(offers)});
     const count=new Set(offers.map(o=>o.product_id)).size,prior=await env.DB.prepare('SELECT product_count FROM sources WHERE id=?').bind(source.id).first<{product_count:number}>();
-    if(complete&&(prior?.product_count??0)>=50&&count<prior!.product_count*.5)throw new Error('Catalogue shrank by over 50%; snapshot quarantined for review');
+    if(complete&&source.adapter!=='pages'&&(prior?.product_count??0)>=50&&count<prior!.product_count*.5)throw new Error('Catalogue shrank by over 50%; snapshot quarantined for review');
     const snapshot=`${runId}:${source.id}:${crypto.randomUUID()}`;
     const partial=!complete||rejected>0;
     const details=[!complete?(source.adapter==='lifestyle'?'Entry catalogue pages only; further pagination is disallowed by retailer robots rules':source.adapter==='marketplace'?'Too many listings for one check; the rest come next time':'Incomplete catalogue coverage'):'',rejected?`${rejected} invalid product records withheld`:'',held?`${held} unsupported products excluded`:''].filter(Boolean).join('; ')||null;

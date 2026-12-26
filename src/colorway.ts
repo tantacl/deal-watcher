@@ -1,7 +1,9 @@
 // Stores write colorways as "A - B", "A / B", "A | B", "A-B" or "A with B".
 // They are always shown as "A/B". Names in parentheses are left alone.
-const compound = /(?:^|[\s/])(?:off|multi|hi|semi|tie|two|tri|glow|in|the|x)$/i;
+const compound = /(?:^|[\s/])(?:off|multi|hi|high|low|semi|tie|two|tri|glow|in|the|x)$/i;
 export function colorway(raw: string): string {
+  // Some stores write everything in capitals.
+  if (/[A-Z]{4}/.test(raw) && raw === raw.toUpperCase()) raw = raw.toLowerCase().replace(/(^|[\s/("'-])([a-z])/g, (_, gap: string, c: string) => gap + c.toUpperCase());
   return raw
     .replace(/\([^)]*\)|[^(]+/g, (part) =>
       part.startsWith('(')

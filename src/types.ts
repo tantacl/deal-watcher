@@ -20,7 +20,7 @@ export interface Offer { id:string; source_id:string; product_id:string; title:s
 export interface Watch { id:string; owner_id:string; email:string; kind:string; query:string; category:string; fit:string; size_system:string; size:string; width?:string; colour:string; budget:number; min_discount:number; active:number; created_at:string; consent_at:string; }
 // A watch without a maximum price; shoes above this are never collected.
 export const anyPrice = 150000;
-export const categories = ['any','daily','stability','race','trail'] as const;
+export const categories = ['any','daily','stability','race','trail','boots','sandals'] as const;
 export const freshCutoff = () => new Date(Date.now()-30*60*60*1000).toISOString();
 export const money = (cents:number,currency='EUR') => new Intl.NumberFormat(currency==='USD'?'en-US':'en-IE',{style:'currency',currency,minimumFractionDigits: cents%100 ? 2:0,maximumFractionDigits: cents%100 ? 2:0}).format(cents/100);
 export function discount(o:Pick<Offer,'price'|'reference_price'>) { return o.reference_price && o.reference_price>o.price ? Math.floor((o.reference_price-o.price)*100/o.reference_price):0; }

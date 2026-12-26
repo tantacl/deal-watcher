@@ -22,7 +22,7 @@ export interface Results {
 export const maxWatches = 25;
 export function watchProblem(w: SavedWatch): string | null {
   const size = Number(w.size);
-  if (!/^[\w-]{1,64}$/.test(w.id) || !['category', 'brand', 'model'].includes(w.kind) || !['men', 'women', 'kids', 'any'].includes(w.fit)) return 'Choose a shoe and a department.';
+  if (!/^[\w-]{1,64}$/.test(w.id) || !['category', 'brand', 'model'].includes(w.kind) || !['men', 'women', 'kids', 'any'].includes(w.fit)) return 'Choose a shoe and a gender.';
   if (!(categories as readonly string[]).includes(w.category)) return 'Choose a type of shoe.';
   if (typeof w.query !== 'string' || w.query.length > 100 || (w.kind !== 'category' && !w.query.trim())) return 'Enter the shoe’s name.';
   if (!/^\d{1,2}(\.5)?$/.test(w.size) || size < (w.fit === 'kids' ? 0.5 : 2) || size > (w.fit === 'kids' ? 13.5 : 18)) return 'Choose a size.';

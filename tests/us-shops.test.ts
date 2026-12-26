@@ -3,6 +3,7 @@ import { Database } from 'bun:sqlite';
 import { usSize, usWidth } from '../src/us-sizes';
 import { normalizeUs, collectUs } from '../src/us-shops';
 import { shopsFor, sources, type Product } from '../src/sources';
+import { browsed, feedStores, pageStores } from '../src/store-list';
 import { warehouseUsListing, warehouseUsOffers } from '../src/warehouse-us';
 import { matches, anyPrice, type Env, type Offer, type Statement, type Watch } from '../src/types';
 import { shoeCards } from '../src/shoe-identity';
@@ -28,7 +29,7 @@ describe('US sizes', () => {
   test('reads every labeling style seen in the shops', () => {
     expect(usSize('10.5')).toEqual({ men: null, women: null, plain: '10.5' });
     expect(usSize('10.0')?.plain).toBe('10');
-    for (const raw of ['M10 / W11.5', 'M10 / W 11.5', 'M10 (W11.5)', '10(W11.5)', '10 (W11.5)', 'M10/W11.5', 'M10 W11.5)', 'W11.5 (M10)', 'M10 (W(11.5)', 'M10(W11.5)', '10(W11.5', '10(W.11.5)', 'M10 ( W11.5)'])
+    for (const raw of ['M10 / W11.5', 'M10 / W 11.5', 'M10 (W11.5)', '10(W11.5)', '10 (W11.5)', 'M10/W11.5', 'M10 W11.5)', 'W11.5 (M10)', 'M10 (W(11.5)', 'M10(W11.5)', '10(W11.5', '10(W.11.5)', 'M10 ( W11.5)', '11.5W / 10M'])
       expect({ raw, ...usSize(raw) }).toEqual({ raw, men: '10', women: '11.5', plain: null });
   });
   test('refuses sizes it cannot be sure about', () => {
@@ -53,7 +54,7 @@ describe('Shopify US shops', () => {
     expect(rows('Nike Alphafly')).toEqual(['men 10', 'women 11.5']);
     expect(rows("Nike Alphafly Women's")).toEqual(['women 11.5']);
     expect(normalizeUs(shoe({ title: 'Nike Alphafly' }), heartbreak, now)).toHaveLength(0);
-    expect(normalizeUs(shoe({ title: "Men's Jumping Spikes" }), heartbreak, now)).toHaveLength(0);
+    expect(normalizeUs(shoe({ title: "Men's Running Socks" }), heartbreak, now)).toHaveLength(0);
   });
   test('refuses the whole shop when it is not charging US dollars', async () => {
     const reply = (cookie: string, country = 'US', currency = 'USD') =>
@@ -185,7 +186,7 @@ test('the form accepts a price, a discount or both, but not neither', async () =
   expect((await env.DB.prepare('SELECT width FROM watches').first<{ width: string }>())?.width).toBe('wide');
 });
 test('the US app lists only US shops; the original list is unchanged', () => {
-  expect(shopsFor({ MARKET: 'US' }).map((s) => s.id)).toEqual(['rwus', 'altra', 'heartbreak', 'fit2run', 'runnersplus', 'lukes', 'fleetfeet', 'ebay', 'stockx', 'portland']);
+  expect(shopsFor({ MARKET: 'US' }).map((s) => s.id)).toEqual(['rwus', 'altra', 'heartbreak', 'fit2run', 'runnersplus', 'lukes', 'fleetfeet', 'ebay', 'stockx', 'portland', ...[...feedStores, ...pageStores].map((s) => s.id)]);
   expect(shopsFor({})).toHaveLength(8);
 });
 test('a shop that refused us is not contacted again for 12 hours', async () => {
@@ -198,8 +199,11 @@ test('a shop that refused us is not contacted again for 12 hours', async () => {
   }) as unknown as typeof Bun.spawn);
   try {
     const { reports } = await scan(env);
-    expect([...hosts].sort()).toEqual(['lukeslocker.com', 'portlandrunning.com', 'www.altrarunning.com', 'www.fit2run.com', 'www.runnersplus.com']);
-    expect(new Set(reports!.map((r) => r.status))).toEqual(new Set(['unavailable']));
+    // With nothing watched, stores that only look up watched shoes aren't contacted either.
+    const asked = [...feedStores, ...pageStores.filter((s) => browsed(s.id))].map((s) => new URL(s.url).hostname);
+    expect([...hosts].sort()).toEqual(['lukeslocker.com', 'portlandrunning.com', 'www.altrarunning.com', 'www.fit2run.com', 'www.runnersplus.com', ...asked].sort());
+    const quiet = new Set(pageStores.filter((s) => !browsed(s.id)).map((s) => s.name));
+    expect(new Set(reports!.filter((r) => !quiet.has(r.source)).map((r) => r.status))).toEqual(new Set(['unavailable']));
   } finally {
     mock.mockRestore();
   }

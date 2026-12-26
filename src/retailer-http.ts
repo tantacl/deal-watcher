@@ -1,6 +1,8 @@
 import { robotsAllows } from "./twentyone";
 import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
+import { gunzipSync } from "node:zlib";
+import { feedStores, pageStores } from "./store-list";
 import { join } from "node:path";
 const origins = new Set([
   "https://ie.sportsdirect.com",
@@ -15,9 +17,10 @@ const origins = new Set([
   "https://lukeslocker.com",
   "https://portlandrunning.com",
   "https://www.fleetfeet.com",
+  ...[...feedStores, ...pageStores].map((s) => s.url),
 ]);
 // US shops, read with the standard curl client under this app's own name.
-const usHosts = ["www.runningwarehouse.com", "www.altrarunning.com", "heartbreak.run", "www.fit2run.com", "www.runnersplus.com", "lukeslocker.com", "portlandrunning.com", "www.fleetfeet.com"];
+const usHosts = ["www.runningwarehouse.com", "www.altrarunning.com", "heartbreak.run", "www.fit2run.com", "www.runnersplus.com", "lukeslocker.com", "portlandrunning.com", "www.fleetfeet.com", ...[...feedStores, ...pageStores].map((s) => new URL(s.url).hostname)];
 const policies = new Map<string, { text: string; until: number }>(),
   slots = new Map<string, number>();
 let warehouseCookies: string | undefined;
@@ -79,9 +82,9 @@ async function document(url: URL, irelandVAT = false): Promise<string> {
       ],
       { stdout: "pipe", stderr: "pipe" },
     );
-    const [code, body] = await Promise.all([
+    const [code, bytes] = await Promise.all([
       child.exited,
-      new Response(child.stdout).text(),
+      new Response(child.stdout).arrayBuffer().then((b) => Buffer.from(b)),
       new Response(child.stderr).text(),
     ]);
     if (code !== 0)
@@ -89,9 +92,14 @@ async function document(url: URL, irelandVAT = false): Promise<string> {
         `Retailer HTTP transport failed (${code})`,
         [5, 6, 7, 18, 28, 35, 52, 55, 56, 92].includes(code),
       );
-    const cut = body.lastIndexOf("\n");
-    status = Number(body.slice(cut + 1));
-    text = body.slice(0, cut);
+    const cut = bytes.lastIndexOf("\n");
+    status = Number(bytes.subarray(cut + 1).toString());
+    let body = bytes.subarray(0, cut);
+    // Some site maps are stored compressed.
+    const start = usHosts.includes(url.hostname) ? body.indexOf("\r\n\r\n") + 4 : 0;
+    if (body[start] === 0x1f && body[start + 1] === 0x8b)
+      body = Buffer.concat([body.subarray(0, start), gunzipSync(body.subarray(start), { maxOutputLength: 40000000 })]);
+    text = body.toString();
     if (usHosts.includes(url.hostname)) {
       const split = text.indexOf("\r\n\r\n"),
         currency = text.slice(0, split).match(/^set-cookie:\s*cart_currency=([A-Z]{3})/im)?.[1];
@@ -123,7 +131,7 @@ async function document(url: URL, irelandVAT = false): Promise<string> {
     );
   if (status !== 200)
     throw new RetailerRequestError(`Retailer HTTP ${status}`, status >= 500);
-  if (text.length > 10000000)
+  if (text.length > (url.pathname.endsWith(".gz") ? 40000000 : 10000000))
     throw new RetailerRequestError(
       "Retailer document exceeded 10 MB; snapshot withheld",
     );

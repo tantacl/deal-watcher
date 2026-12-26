@@ -3,6 +3,7 @@ import { discount, money } from './types';
 import { colorway } from './colorway';
 import { comparableSize, shoeCards, shoeIdentity } from './shoe-identity';
 import { sources } from './sources';
+import { sizeUnconfirmed } from './store-list';
 import { widthLabel } from './us-sizes';
 import { repeatAfterDays } from './recommendations';
 // An alert as a GitHub issue. GitHub emails it, and its phone app can show it.
@@ -21,6 +22,7 @@ export function alertIssue(offers: Offer[], also: Offer[], appUrl: string, menti
       return [
         `**${money(o.price, o.currency)}**${o.reference_price ? ` ~~${money(o.reference_price, o.currency)}~~ (${discount(o)}% off)` : ''} at ${link(shop(o), o.url)}`,
         `US ${o.size}${widthLabel(o.width)}${o.colour ? ` · ${text(colorway(o.colour))}` : ''}`,
+        ...(sizeUnconfirmed(o.source_id) ? [`Check your size: ${text(shop(o))} doesn’t say which sizes are left.`] : []),
         ...(others.length ? ['', 'Other colors:', ...others.map((a) => `- ${text(colorway(a.colour))}: ${money(a.price, a.currency)} at ${link(shop(a), a.url)}`)] : []),
       ].join('\n');
     });

@@ -19,9 +19,10 @@ export function usSize(raw: string): UsSize | null {
   const plain = clean(text.match(new RegExp(`^${number}$`))?.[1]);
   if (plain) return { men: null, women: null, plain };
   const after = text.match(new RegExp(`^${number}\\s*M\\s*/\\s*${number}\\s*W$`));
-  const women = clean(after?.[2] ?? text.match(new RegExp(`W[\\s.(]{0,2}${number}`))?.[1]);
+  const before = text.match(new RegExp(`^${number}\\s*W\\s*/\\s*${number}\\s*M$`));
+  const women = clean(after?.[2] ?? before?.[1] ?? text.match(new RegExp(`W[\\s.(]{0,2}${number}`))?.[1]);
   const men = clean(
-    after?.[1] ?? text.match(new RegExp(`M\\s*${number}`))?.[1] ??
+    after?.[1] ?? before?.[2] ?? text.match(new RegExp(`M\\s*${number}`))?.[1] ??
       text.match(new RegExp(`^${number}\\s*[(/]?\\s*W`))?.[1],
   );
   if (!men || !women) return null;
@@ -35,7 +36,7 @@ export function usWidth(raw: string, fit: string): Width | null {
   const text = raw.trim().toLowerCase().replace(/[\s-]+/g, '');
   if (!text || /^(regular|standard|medium|normal|m)$/.test(text)) return 'standard';
   if (/^(narrow|2a|aa|4a|n)$/.test(text)) return 'narrow';
-  if (/^(wide|w)$/.test(text)) return 'wide';
+  if (/^(wide|w|2w)$/.test(text)) return 'wide';
   if (/^(xwide|extrawide|xxwide|4e|6e|eeee)$/.test(text)) return 'xwide';
   const women = fit === 'women';
   if (text === 'b') return women ? 'standard' : 'narrow';

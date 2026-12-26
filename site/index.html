@@ -55,7 +55,7 @@
         <details id="more-filters"><summary>More Filters</summary><div>
         <label>Store<select id="f-store"><option value="any">All stores</option></select></label>
         <label>Brand<select id="f-brand"><option value="any">Any brand</option></select></label>
-        <label>Type<select id="f-type"><option value="any">Any type</option><option value="daily">Everyday running</option><option value="stability">Support / stability</option><option value="race">Speed and racing</option><option value="trail">Trail running</option></select></label>
+        <label>Type<select id="f-type"><option value="any">Any type</option><option value="boots">Boots</option><option value="sandals">Sandals and slides</option><option value="daily">Everyday running</option><option value="stability">Support / stability</option><option value="race">Speed and racing</option><option value="trail">Trail running</option></select></label>
         <label>Sort by<select id="f-sort"><option value="discount">Biggest discount</option><option value="price">Lowest price</option></select></label>
         </div></details>
       </div>
@@ -91,10 +91,10 @@
 <dialog id="watch-dialog" aria-labelledby="watch-title">
   <form id="watch-form" novalidate>
     <div class="title"><h2 id="watch-title">Add a watch</h2><button type="button" class="close" data-action="close" aria-label="Close">×</button></div>
-    <label class="field">What to watch<select name="kind"><option value="model">One shoe</option><option value="brand">A whole brand</option><option value="category">Any running shoe</option></select></label>
+    <label class="field">What to watch<select name="kind"><option value="model">One shoe</option><option value="brand">A whole brand</option><option value="category">Any shoe</option></select></label>
     <label class="field" id="w-model">Shoe name<input name="model" maxlength="100" placeholder="Hoka Skyward X" list="names" autocomplete="off"><small>To skip a version, add it with a minus sign: “Hoka Skyward X -2”.</small></label><datalist id="names"></datalist>
     <label class="field" id="w-brand" hidden>Brand<select name="brand"></select></label>
-    <label class="field" id="w-type" hidden>Type<select name="category"><option value="any">Any type</option><option value="daily">Everyday running</option><option value="stability">Support / stability</option><option value="race">Speed and racing</option><option value="trail">Trail running</option></select></label>
+    <label class="field" id="w-type" hidden>Type<select name="category"><option value="any">Any type</option><option value="boots">Boots</option><option value="sandals">Sandals and slides</option><option value="daily">Everyday running</option><option value="stability">Support / stability</option><option value="race">Speed and racing</option><option value="trail">Trail running</option></select></label>
     <div class="pair">
       <label class="field">Gender<select name="fit"><option value="men">Men’s</option><option value="women">Women’s</option><option value="kids">Kids’</option><option value="any">Adults (any)</option></select></label>
       <label class="field">US size<select name="size"></select></label>

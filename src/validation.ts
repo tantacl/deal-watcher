@@ -7,6 +7,7 @@ import {sportsProduct} from './sportsdirect';
 import {verifyUs} from './us-shops';
 import {warehouseUsProduct} from './warehouse-us';
 import {fleetFeetProduct} from './fleetfeet';
+import {verifyPage} from './us-pages';
 import {verifyMarketplace} from './marketplaces';
 import type { Env, Offer } from './types';
 import { normalize, sources, validProductHandle,type Product } from './sources';
@@ -23,6 +24,7 @@ export async function validateProduct(env:Env,runId:string,offer:Offer):Promise<
   else if(source?.id==='rwus'){checked=await warehouseUsProduct(offer.url,new Date().toISOString());}
   else if(source?.id==='fleetfeet'){checked=await fleetFeetProduct(offer.url,new Date().toISOString());}
   else if(source?.adapter==='marketplace'){checked=await verifyMarketplace(env,offer,new Date().toISOString());}
+  else if(source?.adapter==='pages'){checked=await verifyPage(offer,source,new Date().toISOString());}
   else if(source?.adapter==='shopify-us'){checked=await verifyUs(offer,source,new Date().toISOString());}
   else if(source?.id==='warehouse'){checked=await warehouseProduct(offer.url,new Date().toISOString());}
   else if(source?.id==='misterrunning'){checked=await misterProduct(offer.url,new Date().toISOString());}
