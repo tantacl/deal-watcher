@@ -2,8 +2,8 @@
 // They are always shown as "A/B". Names in parentheses are left alone.
 const compound = /(?:^|[\s/])(?:off|multi|hi|high|low|semi|tie|two|tri|glow|in|the|x)$/i;
 export function colorway(raw: string): string {
-  // Some stores write everything in capitals.
-  if (/[A-Z]{4}/.test(raw) && raw === raw.toUpperCase()) raw = raw.toLowerCase().replace(/(^|[\s/("'-])([a-z])/g, (_, gap: string, c: string) => gap + c.toUpperCase());
+  // Some stores write everything in capitals or in lowercase.
+  if ((/[A-Z]{4}/.test(raw) && raw === raw.toUpperCase()) || (/[a-z]{3}/.test(raw) && raw === raw.toLowerCase())) raw = raw.toLowerCase().replace(/(^|[\s/("'-])([a-z])/g, (_, gap: string, c: string) => gap + c.toUpperCase());
   return raw
     .replace(/\([^)]*\)|[^(]+/g, (part) =>
       part.startsWith('(')

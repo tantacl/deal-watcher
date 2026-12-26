@@ -167,7 +167,9 @@ function renderDeals() {
 }
 function renderStores() {
   const labels: Record<string, [string, string]> = { live: ['Checked', 'good'], partial: ['Checked', 'good'], cached: ['Showing earlier prices', 'warn'], planned: ['Not connected', ''], error: ['Couldn’t be checked', 'warn'] };
-  $('#stores').innerHTML = (results?.sources ?? []).map((s) => {
+  // Stores with a problem first, then A to Z.
+  const trouble = (s: Results['sources'][number]) => Number(!['live', 'partial'].includes(s.status));
+  $('#stores').innerHTML = [...(results?.sources ?? [])].sort((a, b) => trouble(b) - trouble(a) || a.name.localeCompare(b.name)).map((s) => {
     const [label, tone] = (s.status !== 'planned' || s.adapter === 'marketplace' ? labels[s.status] : null) ?? ['Not checked yet', ''];
     const why = s.adapter === 'marketplace' && s.status === 'planned' ? `Waiting for your ${s.name} keys. See Settings.` : s.error?.includes('paused:') ? 'The store asked us to slow down. It’s tried again at a later check.' : s.status === 'error' || s.status === 'cached' ? 'The store didn’t answer properly. It’s tried again at the next check.' : s.id === 'rwus' ? (s.product_count ? 'Its sale section is searched for shoes you watch.' : 'None of your watched shoes is on sale here at your price.') : browsed(s.id) ? `Shoes you watch are looked up at every check, and its other men’s shoes in turn.${sizeUnconfirmed(s.id) ? ' It doesn’t say which sizes are left, so check yours before you buy.' : ''}` : s.id === 'fleetfeet' || s.adapter === 'pages' ? 'Only shoes you watch by name are looked up here.' : s.adapter === 'marketplace' ? 'New, with authentication, at or under your price.' : '';
     return `<article class="card"><div class="watch-top"><h3>${esc(s.name)}</h3><span class="tag ${tone}">${label}</span></div>${s.last_success ? `<p class="soft">${s.product_count ? `${s.product_count} ${s.product_count === 1 ? 'shoe' : 'shoes'}, checked` : 'Checked'} ${esc(ago(s.last_success))}</p>` : ''}${why ? `<p class="soft">${esc(why)}</p>` : ''}<p class="links"><a href="${href(s.url)}" target="_blank" rel="noopener noreferrer">Visit ${esc(s.name)}</a></p></article>`;
@@ -181,13 +183,19 @@ function renderStatus() {
   $('#status').textContent = busy ? 'Checking every store. This takes about five minutes.' : !results ? (loaded ? 'No check has finished yet.' : 'Loading…') : late ? `Last checked ${ago(results.checkedAt)}. The latest check is late: see Recent Checks in Settings.` : `Checked ${ago(results.checkedAt)}${next ? `. Next: ${new Intl.DateTimeFormat('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(next))}` : ''}`;
   $<HTMLButtonElement>('#check-now').disabled = busy || !loaded;
 }
+// Suggestions follow what is typed; there are far too many shoes to list at once.
+let names: string[] = [];
+function suggest() {
+  const words = input('model').value.toLowerCase().split(/\s+/).filter(Boolean);
+  $('#names').innerHTML = words.join('').length < 2 ? '' : names.filter((n) => words.every((w) => n.toLowerCase().includes(w))).slice(0, 25).map((t) => `<option value="${esc(t)}"></option>`).join('');
+}
 function fillLists() {
   const brands = [...new Set((results?.offers ?? []).map((o) => o.brand))].filter(Boolean).sort((a, b) => a.localeCompare(b)),
     options = (list: [string, string][]) => list.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join('');
   field('brand').innerHTML = '<option value="any">Any brand</option>' + options(brands.map((b) => [b, b]));
-  field('store').innerHTML = '<option value="any">All stores</option>' + options((results?.sources ?? []).filter((s) => s.status !== 'planned').map((s) => [s.id, s.name]));
+  field('store').innerHTML = '<option value="any">All stores</option>' + options((results?.sources ?? []).filter((s) => s.status !== 'planned').map((s): [string, string] => [s.id, s.name]).sort((a, b) => a[1].localeCompare(b[1])));
   $('#watch-form [name=brand]').innerHTML = options(brands.map((b) => [b, b]));
-  $('#names').innerHTML = [...new Set((results?.offers ?? []).map((o) => { const t = shoeTitle(o); return t.toLowerCase().startsWith(o.brand.toLowerCase()) ? t : `${o.brand} ${t}`; }))].sort().slice(0, 600).map((t) => `<option value="${esc(t)}"></option>`).join('');
+  names = [...new Map((results?.offers ?? []).map((o): [string, string] => { const t = shoeTitle(o).replace(/[\s-]+$/, ''), full = t.toLowerCase().startsWith(o.brand.toLowerCase()) ? t : `${o.brand} ${t}`; return [full.toLowerCase(), full]; })).values()].sort((a, b) => a.length - b.length);
   for (const id of filterIds) {
     const el = field(id), value = settings.filters?.[id] ?? startWith[id];
     if (document.activeElement === el) continue;
@@ -254,6 +262,7 @@ function openForm(w: Partial<SavedWatch>, existing: SavedWatch | null) {
   kindChanged();
   $<HTMLDialogElement>('#watch-dialog').showModal();
 }
+input('model').addEventListener('input', suggest);
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
   const kind = input('kind').value, budget = input('budget').value.trim(), button = form.querySelector<HTMLButtonElement>('[type=submit]')!;

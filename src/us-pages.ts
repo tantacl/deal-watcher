@@ -19,7 +19,7 @@ export interface Row {
   key: string; title: string; brand: string; fit: string; size: string; width: string | null; color: string;
   price: number | null; list: number | null; image: string; url: string; inStock: boolean;
 }
-const mostWatched = 60, browsedPerCheck = 150, timeLimit = 5 * 60000;
+const mostWatched = 60, browsedPerCheck = 100, timeLimit = 5 * 60000;
 export const cents = (dollars: unknown) => {
   const n = Math.round(Number(dollars) * 100);
   return dollars !== null && dollars !== '' && Number.isFinite(n) && n > 0 && n <= 150000 ? n : null;
