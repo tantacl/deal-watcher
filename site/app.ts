@@ -2,6 +2,7 @@
 // GitHub's own interface; there is no other server.
 import { anyPrice, discount, freshCutoff, matches, money, type Offer } from '../src/types';
 import { asWatch, inSize, maxWatches, watchProblem, type Group, type Results, type SavedWatch, type Settings } from '../src/saved';
+import { colorway } from '../src/colorway';
 import { nextCheck, setTimeZone } from '../src/schedule';
 import { shoeIdentity } from '../src/shoe-identity';
 import { widthLabel } from '../src/us-sizes';
@@ -13,8 +14,26 @@ const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySele
 const $$ = <T extends HTMLElement = HTMLElement>(s: string) => [...document.querySelectorAll<T>(s)];
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const href = (url: string) => (/^https:\/\//.test(url) ? esc(url) : '#');
-const picture = (o: Offer) => `<div class="photo">${/^https:\/\//.test(o.image) ? `<img src="${esc(o.image)}" alt="" loading="lazy">` : ''}</div>`;
-const fits: Record<string, string> = { men: 'Men’s', women: 'Women’s', unisex: 'Unisex', kids: 'Kids’', any: 'Adults’', unknown: 'Department not listed' };
+// The same colorway's photo from another store stands in when a store has none.
+const colorKey = (o: Offer) => `${shoeIdentity(o).key}|${colorway(o.colour).toLowerCase()}`;
+const photos = new Map<string, string>();
+let photosOf: Results | null = null;
+function photoOf(o: Offer) {
+  if (/^https:\/\//.test(o.image)) return o.image;
+  if (photosOf !== results) {
+    photos.clear();
+    for (const x of results?.offers ?? []) if (x.colour && /^https:\/\//.test(x.image) && !photos.has(colorKey(x))) photos.set(colorKey(x), x.image);
+    photosOf = results;
+  }
+  return (o.colour && photos.get(colorKey(o))) || '';
+}
+// Shopify can send a small copy, which keeps long lists quick on a phone.
+function picture(o: Offer, width: number, extra = '') {
+  let src = photoOf(o);
+  if (src.startsWith('https://cdn.shopify.com/')) { const url = new URL(src); url.searchParams.set('width', String(width)); src = url.href; }
+  return `<div class="photo">${extra}${src ? `<img src="${esc(src)}" alt="" loading="lazy" decoding="async">` : '<small>No photo</small>'}</div>`;
+}
+const fits: Record<string, string> = { men: 'Men’s', women: 'Women’s', unisex: 'Unisex', kids: 'Kids’', any: 'Adults’', unknown: 'Gender not listed' };
 const types: Record<string, string> = { any: 'Any running shoe', daily: 'Any everyday running shoe', stability: 'Any stability shoe', race: 'Any racing shoe', trail: 'Any trail shoe' };
 const saved = (key: string) => { try { return localStorage.getItem(key); } catch { return null; } };
 const save = (key: string, value: string | null) => { try { value === null ? localStorage.removeItem(key) : localStorage.setItem(key, value); } catch {} };
@@ -103,7 +122,7 @@ function findings(w: SavedWatch) {
 }
 const priceLine = (o: Offer) => `${money(o.price, o.currency)}${o.reference_price && discount(o) ? ` <del>${money(o.reference_price, o.currency)}</del>` : ''}`;
 const offerRow = ({ o, good }: { o: Offer; good: boolean }, title: boolean) =>
-  `<a class="offer" href="${href(o.url)}" target="_blank" rel="noopener noreferrer"><span>${esc(title ? shoeTitle(o) : o.colour || shoeTitle(o))}<small>${esc(storeName(o.source_id))}${title && o.colour ? ` · ${esc(o.colour)}` : ''}${good ? ' · meets your price' : ''}</small></span><b>${money(o.price, o.currency)}</b></a>`;
+  `<a class="offer" href="${href(o.url)}" target="_blank" rel="noopener noreferrer">${picture(o, 180)}<span>${title || !o.colour ? esc(shoeTitle(o)) : esc(colorway(o.colour)).replaceAll('/', '/<wbr>')}<small>${esc(storeName(o.source_id))}${title && o.colour ? ` · ${esc(colorway(o.colour))}` : ''}${good ? ' · meets your price' : ''}</small></span><b>${money(o.price, o.currency)}</b></a>`;
 function renderWatches() {
   const open = new Set($$('#watches details[open]').map((d) => d.dataset.id));
   $('#watches').innerHTML = watches.length
@@ -112,13 +131,14 @@ function renderWatches() {
         const tag = !w.active ? '<span class="tag warn">Paused</span>' : count ? `<span class="tag good">${count} ${count === 1 ? 'deal' : 'deals'}</span>` : '<span class="tag">Watching</span>';
         return `<article class="card"><div class="watch-top"><h3>${esc(nameOf(w))}</h3>${tag}</div>
 <p class="soft">${esc(fits[w.fit])} US ${esc(w.size)}${esc(w.width ? widthLabel(w.width) : ', any width')} · ${esc(terms(w))}</p>
-${best ? `<div class="best">${picture(best.o)}<div><p class="big">${priceLine(best.o)}</p><p class="soft">${best.good ? 'Best deal' : 'Lowest now'}, ${esc(storeName(best.o.source_id))}</p></div></div>
+${best ? `<div class="best">${picture(best.o, 260)}<div><p class="big">${priceLine(best.o)}</p><p class="soft">${best.good ? 'Best deal' : 'Lowest now'}, ${esc(storeName(best.o.source_id))}${best.o.colour ? `<br>${esc(colorway(best.o.colour))}` : ''}</p></div></div>
 <details data-id="${esc(w.id)}"${open.has(w.id) ? ' open' : ''}><summary>${found.length === 1 ? 'See the Color in Stock' : `See All ${found.length} in Stock`}</summary>${found.slice(0, 40).map((f) => offerRow(f, several)).join('')}</details>` : `<p class="soft">${results ? 'Not in stock in this size at the last check.' : 'No check has finished yet.'}</p>`}
 <div class="actions"><button data-edit="${esc(w.id)}">Edit</button><button data-pause="${esc(w.id)}">${w.active ? 'Pause' : 'Resume'}</button><button class="danger" data-remove="${esc(w.id)}">Remove</button></div></article>`;
       }).join('')
     : `<div class="empty"><p>Nothing is being watched yet.</p><button data-action="add">Add a Watch</button></div>`;
 }
 const filterIds = ['search', 'fit', 'size', 'store', 'brand', 'type', 'sort'] as const;
+const startWith = { search: '', fit: 'men', size: '11', store: 'any', brand: 'any', type: 'any', sort: 'discount' };
 const field = (id: string) => $<HTMLInputElement | HTMLSelectElement>(`#f-${id}`);
 function renderDeals() {
   const [search, fit, size, store, brand, type, sort] = filterIds.map((id) => field(id).value);
@@ -139,7 +159,7 @@ function renderDeals() {
     ? list.slice(0, shown).map(([o, ...others]) => {
         const link = (g: Group) => (size !== 'any' ? (g.sizeUrls?.[size] ?? g.url) : g.url);
         const sizes = size !== 'any' ? `US ${size}` : `US ${o.sizes.slice(0, 7).join(', ')}${o.sizes.length > 7 ? ` and ${o.sizes.length - 7} more` : ''}`;
-        return `<article class="card deal">${picture(o).replace('<div class="photo">', `<div class="photo"><span class="tag">${o.discount}% off</span>`)}<div class="deal-body"><h3>${esc(shoeTitle(o))}</h3><p class="soft">${esc(fits[o.fit])} · ${esc(sizes)}${esc(widthLabel(o.width))}</p><p class="big">${priceLine(o)}</p><p class="soft">${esc(storeName(o.source_id))}${o.colour ? ` · ${esc(o.colour)}` : ''}</p>${others.length ? `<details><summary>${others.length} More ${others.length === 1 ? 'Price' : 'Prices'}</summary>${others.slice(0, 20).map((g) => offerRow({ o: { ...g, url: link(g) }, good: false }, false)).join('')}</details>` : ''}<div class="actions"><button data-watch-offer="${esc(o.id)}">Watch</button><a class="button primary" href="${href(link(o))}" target="_blank" rel="noopener noreferrer">Shop</a></div></div></article>`;
+        return `<article class="card deal">${picture(o, 720, `<span class="tag">${o.discount}% off</span>`)}<div class="deal-body"><h3>${esc(shoeTitle(o))}</h3><p class="soft">${esc(fits[o.fit])} · ${esc(sizes)}${esc(widthLabel(o.width))}</p><p class="big">${priceLine(o)}</p><p class="soft">${esc(storeName(o.source_id))}${o.colour ? ` · ${esc(colorway(o.colour))}` : ''}</p>${others.length ? `<details><summary>${others.length} More ${others.length === 1 ? 'Price' : 'Prices'}</summary>${others.slice(0, 20).map((g) => offerRow({ o: { ...g, url: link(g) }, good: false }, false)).join('')}</details>` : ''}<div class="actions"><button data-watch-offer="${esc(o.id)}">Watch</button><a class="button primary" href="${href(link(o))}" target="_blank" rel="noopener noreferrer">Shop</a></div></div></article>`;
       }).join('')
     : `<div class="empty"><p>${results ? 'No deals match these filters.' : 'No check has finished yet.'}</p>${results ? '<button data-action="clear">Clear the Filters</button>' : ''}</div>`;
   $('#more').hidden = list.length <= shown;
@@ -168,7 +188,7 @@ function fillLists() {
   $('#watch-form [name=brand]').innerHTML = options(brands.map((b) => [b, b]));
   $('#names').innerHTML = [...new Set((results?.offers ?? []).map((o) => { const t = shoeTitle(o); return t.toLowerCase().startsWith(o.brand.toLowerCase()) ? t : `${o.brand} ${t}`; }))].sort().slice(0, 600).map((t) => `<option value="${esc(t)}"></option>`).join('');
   for (const id of filterIds) {
-    const el = field(id), value = settings.filters?.[id] ?? (id === 'search' ? '' : id === 'sort' ? 'discount' : 'any');
+    const el = field(id), value = settings.filters?.[id] ?? startWith[id];
     if (document.activeElement === el) continue;
     el.value = value;
     if (el instanceof HTMLSelectElement && el.selectedIndex < 0) el.selectedIndex = 0;
@@ -290,7 +310,7 @@ document.addEventListener('click', async (event) => {
   if (tab) show(tab);
   if (action === 'add') openForm({}, null);
   if (action === 'close') b.closest('dialog')!.close();
-  if (action === 'clear') { for (const id of filterIds) if (id !== 'sort') field(id).value = id === 'search' ? '' : 'any'; filtersChanged(); }
+  if (action === 'clear') { for (const id of filterIds) if (id !== 'sort') field(id).value = startWith[id]; filtersChanged(); }
   if (action === 'disconnect') confirmFirst('Disconnect this device? Your watches stay saved on GitHub.', 'Disconnect', () => { save(tokenKey, null); save(copyKey, null); location.reload(); });
   if (edit) { const w = watches.find((x) => x.id === edit); if (w) openForm(w, w); }
   if (watchOffer) {

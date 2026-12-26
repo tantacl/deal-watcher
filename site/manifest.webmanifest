@@ -1,6 +1,6 @@
 {
-  "name": "Deal Watcher",
-  "short_name": "Deal Watcher",
+  "name": "Shoe Deal Watcher",
+  "short_name": "Shoe Deal Watcher",
   "id": "/deal-watcher/",
   "start_url": "./",
   "scope": "./",

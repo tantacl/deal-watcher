@@ -1,5 +1,5 @@
 <p align="center"><img src="public/icons/icon-192.png" width="96" alt="A maroon pixel octopus in five colorful running shoes"></p>
-<h1 align="center">Deal Watcher</h1>
+<h1 align="center">Shoe Deal Watcher</h1>
 
 Watches US running stores for specific shoes in specific sizes, and alerts you when one meets your maximum price, your minimum discount, or both.
 

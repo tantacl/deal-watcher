@@ -45,7 +45,7 @@ function askEmail(question: string) {
   const user = ask(question).toLowerCase();
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(user) ? user : stop('That doesn’t look like an email address.');
 }
-const hello = { subject: 'Deal Watcher is connected', text: 'Your shoe deal alerts will arrive at this address.' };
+const hello = { subject: 'Shoe Deal Watcher is connected', text: 'Your shoe deal alerts will arrive at this address.' };
 
 const connect: Record<keyof Secrets, () => Promise<string>> = {
   async gmail() {
@@ -56,7 +56,7 @@ const connect: Record<keyof Secrets, () => Promise<string>> = {
     const transport = gmailTransport({ user, pass });
     try {
       await transport.verify();
-      await transport.sendMail({ from: { name: 'Deal Watcher', address: user }, to: user, ...hello });
+      await transport.sendMail({ from: { name: 'Shoe Deal Watcher', address: user }, to: user, ...hello });
     } catch (error) {
       const { responseCode, code } = error as { responseCode?: number; code?: string };
       stop([534, 535].includes(responseCode ?? 0) ? 'Gmail didn’t accept that address and app password.' : `Couldn’t reach Gmail (${responseCode ?? code ?? 'unknown error'}).`);
@@ -74,7 +74,7 @@ const connect: Record<keyof Secrets, () => Promise<string>> = {
     const response = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ from: 'Deal Watcher <onboarding@resend.dev>', to: [user], ...hello }),
+      body: JSON.stringify({ from: 'Shoe Deal Watcher <onboarding@resend.dev>', to: [user], ...hello }),
       signal: AbortSignal.timeout(15000),
     }).catch(() => stop('Couldn’t reach Resend.'));
     if (response.status === 403) stop('Resend only delivers to its account’s own email address, and this isn’t it.');

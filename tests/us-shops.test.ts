@@ -204,3 +204,10 @@ test('a shop that refused us is not contacted again for 12 hours', async () => {
     mock.mockRestore();
   }
 }, 20000);
+test('a color without its own photo never borrows another color’s', () => {
+  const variant = (id: number, color: string, src?: string) => ({ ...shoe().variants[0], id, option1: color, featured_image: src ? { src } : null });
+  const images = [{ src: 'https://cdn.shopify.com/first.jpg' }] as Product['images'];
+  const photos = (variants: unknown[]) => normalizeUs(shoe({ images, variants: variants as Product["variants"] }), altra, now).map((o) => o.image);
+  expect(photos([variant(1, 'Black', 'https://cdn.shopify.com/black.jpg'), variant(2, 'White')])).toEqual(['https://cdn.shopify.com/black.jpg', '']);
+  expect(photos([variant(1, 'Black')])).toEqual(['https://cdn.shopify.com/first.jpg']);
+});

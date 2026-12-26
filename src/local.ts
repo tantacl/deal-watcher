@@ -18,7 +18,7 @@ async function connectAccounts(){
  const [gmail,resend,ebay,stockx]=await Promise.all([saved('gmail'),saved('resend'),saved('ebay'),saved('stockx')]);
  Object.assign(env,{GMAIL:gmail,EBAY:ebay,STOCKX:stockx});
  // Resend's shared sender delivers only to the address its account belongs to.
- if(resend)Object.assign(env,{RESEND_API_KEY:resend.key,EMAIL_FROM:'Deal Watcher <onboarding@resend.dev>',INBOX:resend.user});
+ if(resend)Object.assign(env,{RESEND_API_KEY:resend.key,EMAIL_FROM:'Shoe Deal Watcher <onboarding@resend.dev>',INBOX:resend.user});
  const inbox=gmail?.user??resend?.user;
  if(inbox)await db.prepare('UPDATE watches SET email_verified=1 WHERE email=? AND email_verified=0').bind(inbox).run();
 }

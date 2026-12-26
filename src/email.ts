@@ -126,7 +126,7 @@ export async function sendConfirmation(
     const message = {
       from: env.EMAIL_FROM,
       to: [watch.email],
-      subject: env.OWNER ? 'Confirm your email for Deal Watcher' : 'One little click for happy feet 😊 — Lacey',
+      subject: env.OWNER ? 'Confirm your email for Shoe Deal Watcher' : 'One little click for happy feet 😊 — Lacey',
       ...confirmationEmail(`${env.APP_URL}/confirm-email?token=${token}`, env.APP_URL!),
     };
     const response = env.GMAIL

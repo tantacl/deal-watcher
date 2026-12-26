@@ -63,7 +63,9 @@ export function normalizeUs(p: Product, source: Source, now: string, collection 
           ...(fit === 'women' || fit === 'kids' ? [] : [{ fit: 'men', size: size.men!, suffix: ':m' }]),
           ...(fit === 'men' || fit === 'kids' ? [] : [{ fit: 'women', size: size.women!, suffix: ':w' }]),
         ];
-    const image = v.featured_image?.src ?? p.images[0]?.src ?? '';
+    // The product's first photo is only right if there is just one color.
+    const oneColor = !colorOption || new Set(p.variants.map((x) => (x as unknown as Record<string, unknown>)[`option${colorOption.position}`])).size < 2;
+    const image = v.featured_image?.src ?? (oneColor ? p.images[0]?.src : '') ?? '';
     return entries.flatMap((entry) => {
       const width = widthOption ? usWidth(option(widthOption), entry.fit) : widthInTitle(p.title, entry.fit);
       if (!width) return [];

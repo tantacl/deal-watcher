@@ -1,4 +1,4 @@
-# Deal Watcher
+# Shoe Deal Watcher
 
 Use Bun for scripts, builds and tests: `bunx tsc --noEmit`, `bun test`, `bun run build:site`.
 

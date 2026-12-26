@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 import { alertIssue } from '../src/alert-issue';
+import { colorway } from '../src/colorway';
 import { sendMail } from '../src/mailer';
 import { groupOffers } from '../src/offer-groups';
 import { asWatch, inSize, watchProblem, type SavedWatch } from '../src/saved';
@@ -11,6 +12,22 @@ const watch: SavedWatch = { id: 'w1', kind: 'model', query: 'Asics Superblast 3'
 const env = (over: Partial<Env> = {}): Env => ({ ...memoryDatabase(), MARKET: 'US', OWNER: 'local', APP_URL: 'https://example.test/', ALERTS: { repo: 'me/data', token: 't', mention: 'me' }, ...over });
 const realFetch = globalThis.fetch;
 afterEach(() => { globalThis.fetch = realFetch; });
+describe('colorways', () => {
+  test('every store’s way of writing one becomes X/Y', () => {
+    for (const [from, to] of [
+      ['Black - Black', 'Black/Black'], ['Illuminate Yellow / Energy Aqua', 'Illuminate Yellow/Energy Aqua'], ['Murk-Black', 'Murk/Black'], ['Glacier | Wolf', 'Glacier/Wolf'], ['Virtual Blue- Cloudless', 'Virtual Blue/Cloudless'],
+      ['White/Spark//Black', 'White/Spark/Black'], ['Chalk/White-Sea Glass-Light Smoke Grey(ESS)', 'Chalk/White/Sea Glass/Light Smoke Grey (ESS)'], ['Black with NB 103 White and White', 'Black/NB 103 White/White'],
+      ['50th Anniversary Edition: White / Prussian Blue', '50th Anniversary Edition: White/Prussian Blue'], ['Meteorite with White (Sydney McLaughlin-Levrone)', 'Meteorite/White (Sydney McLaughlin-Levrone)'],
+      ['Off-White Textile', 'Off-White Textile'], ['Multi-Color/Black-Volt-White', 'Multi-Color/Black/Volt/White'], ['Dash Grey/Zero Metalic/Hi-Res Yellow', 'Dash Grey/Zero Metalic/Hi-Res Yellow'], ['Pink', 'Pink'], ['', ''],
+    ]) expect(colorway(from)).toBe(to);
+  });
+  test('alerts use it, and list a color once however stores write it', () => {
+    const body = alertIssue([offer({ colour: 'Black - Black' })], [offer({ id: 'x', colour: 'Black / Black', source_id: 'altra' }), offer({ id: 'y', colour: 'White-Blue', source_id: 'altra' })], 'https://example.test/', 'me');
+    expect(body).toContain('Black/Black');
+    expect(body).toContain('White/Blue:');
+    expect(body.match(/Black\/Black/g)).toHaveLength(1);
+  });
+});
 describe('saved watches', () => {
   test('a good watch passes and unusable ones say why', () => {
     expect(watchProblem(watch)).toBeNull();

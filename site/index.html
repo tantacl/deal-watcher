@@ -8,7 +8,7 @@
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#17141d" media="(prefers-color-scheme: dark)">
-<title>Deal Watcher</title>
+<title>Shoe Deal Watcher</title>
 <link rel="icon" href="favicon.ico" sizes="32x32">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="manifest" href="manifest.webmanifest">
@@ -17,7 +17,7 @@
 </head>
 <body>
 <header class="wrap top">
-  <a class="brand" href="./"><img src="icon.svg" width="44" height="44" alt=""><span>Deal Watcher</span></a>
+  <a class="brand" href="./"><img src="icon.svg" width="44" height="44" alt=""><span>Shoe Deal Watcher</span></a>
   <nav aria-label="Main" id="nav" hidden>
     <button data-tab="watches" aria-current="page">Watches</button>
     <button data-tab="deals">Deals</button>
@@ -30,7 +30,7 @@
     <h1>Connect this device</h1>
     <p>Your watches live in your private GitHub repository, so every device shows the same list. Each device needs a GitHub access token once. It’s stored only in this browser.</p>
     <ol class="steps">
-      <li><a href="https://github.com/settings/personal-access-tokens/new?name=Deal+Watcher&amp;description=Saves+shoe+watches&amp;expires_in=366&amp;contents=write" target="_blank" rel="noopener noreferrer">Create a Token on GitHub</a>. The name and permission are already filled in.</li>
+      <li><a href="https://github.com/settings/personal-access-tokens/new?name=Shoe+Deal+Watcher&amp;description=Saves+shoe+watches&amp;expires_in=366&amp;contents=write" target="_blank" rel="noopener noreferrer">Create a Token on GitHub</a>. The name and permission are already filled in.</li>
       <li>Under <b>Repository access</b>, pick <b>Only select repositories</b> and choose <b id="repo-name"></b>.</li>
       <li>Select <b>Generate token</b>, copy it, and paste it here.</li>
     </ol>
@@ -50,7 +50,7 @@
       <div class="title"><h1>Deals</h1><span id="deal-count" aria-live="polite"></span></div>
       <div class="filters" id="filters">
         <label class="wide">Shoe name<input type="search" id="f-search" placeholder="Any shoe" autocomplete="off" maxlength="60"></label>
-        <label>Department<select id="f-fit"><option value="any">Everyone</option><option value="men">Men’s</option><option value="women">Women’s</option><option value="kids">Kids’</option></select></label>
+        <label>Gender<select id="f-fit"><option value="any">Everyone</option><option value="men">Men’s</option><option value="women">Women’s</option><option value="kids">Kids’</option></select></label>
         <label>US size<select id="f-size"><option value="any">Any size</option></select></label>
         <details id="more-filters"><summary>More Filters</summary><div>
         <label>Store<select id="f-store"><option value="any">All stores</option></select></label>
@@ -96,7 +96,7 @@
     <label class="field" id="w-brand" hidden>Brand<select name="brand"></select></label>
     <label class="field" id="w-type" hidden>Type<select name="category"><option value="any">Any type</option><option value="daily">Everyday running</option><option value="stability">Support / stability</option><option value="race">Speed and racing</option><option value="trail">Trail running</option></select></label>
     <div class="pair">
-      <label class="field">Department<select name="fit"><option value="men">Men’s</option><option value="women">Women’s</option><option value="kids">Kids’</option><option value="any">Adults (any)</option></select></label>
+      <label class="field">Gender<select name="fit"><option value="men">Men’s</option><option value="women">Women’s</option><option value="kids">Kids’</option><option value="any">Adults (any)</option></select></label>
       <label class="field">US size<select name="size"></select></label>
     </div>
     <label class="field">Width<select name="width"><option value="standard">Standard (men’s D, women’s B)</option><option value="wide">Wide (men’s 2E, women’s D)</option><option value="xwide">Extra wide</option><option value="narrow">Narrow</option><option value="">Any width</option></select></label>

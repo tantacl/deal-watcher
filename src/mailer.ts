@@ -41,7 +41,7 @@ export async function sendMail(env: Env, { markdown, ...message }: Message, key:
     try {
       const sent = await transport.sendMail({
         ...message,
-        from: { name: 'Deal Watcher', address: env.GMAIL.user },
+        from: { name: 'Shoe Deal Watcher', address: env.GMAIL.user },
         messageId: `<${key.replace(/[^\w.-]/g, '-')}@deal-watcher.local>`,
       });
       return { id: sent.messageId };

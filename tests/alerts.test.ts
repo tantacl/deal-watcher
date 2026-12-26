@@ -47,7 +47,7 @@ test('Gmail sends to you, and tells a sure refusal from a lost connection', asyn
   try {
     expect(emailReady(e)).toBe(true);
     await sendMail(e, { to: ['me@example.test'], subject: 's', html: 'h', text: 't' }, 'run:hash');
-    expect(sent[0]).toMatchObject({ from: { name: 'Deal Watcher', address: 'me@example.test' }, to: ['me@example.test'], messageId: '<run-hash@deal-watcher.local>' });
+    expect(sent[0]).toMatchObject({ from: { name: 'Shoe Deal Watcher', address: 'me@example.test' }, to: ['me@example.test'], messageId: '<run-hash@deal-watcher.local>' });
     const message = async (f: object) => { failure = f; return sendMail(e, { to: [], subject: '', html: '', text: '' }, 'k').catch((x: Error) => x.message); };
     expect(refused(await message({ code: 'EAUTH', responseCode: 535 }) as string)).toBe(true);
     expect(refused(await message({ code: 'ETIMEDOUT', command: 'CONN' }) as string)).toBe(true);
@@ -95,7 +95,7 @@ test('the PC email names the shoe and price, with no links back to this PC', () 
   for (const part of [html, text]) {
     expect(part).not.toContain('localhost');
     expect(part).not.toContain('Lacey');
-    expect(part).toContain('Deal Watcher');
+    expect(part).toContain('Shoe Deal Watcher');
     expect(part).toContain('https://www.fit2run.com/products/x?variant=1');
   }
   expect(digestEmail([offer], 'https://a.test', 'https://a.test/u').html).toContain('Unsubscribe — stop all sale emails');

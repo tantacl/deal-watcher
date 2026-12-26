@@ -40,14 +40,14 @@ const env: Env = {
   ALERTS: GITHUB_REPOSITORY && GITHUB_TOKEN ? { repo: GITHUB_REPOSITORY, token: GITHUB_TOKEN, mention: GITHUB_REPOSITORY_OWNER || GITHUB_REPOSITORY.split('/')[0] } : undefined,
   GMAIL: GMAIL_USER && GMAIL_PASS ? { user: GMAIL_USER, pass: GMAIL_PASS } : undefined,
   RESEND_API_KEY: RESEND_TO ? RESEND_API_KEY || undefined : undefined,
-  EMAIL_FROM: 'Deal Watcher <onboarding@resend.dev>',
+  EMAIL_FROM: 'Shoe Deal Watcher <onboarding@resend.dev>',
   INBOX: GMAIL_USER || RESEND_TO || undefined,
   EBAY: EBAY_ID && EBAY_SECRET ? { id: EBAY_ID, secret: EBAY_SECRET } : undefined,
   STOCKX: STOCKX_ID && STOCKX_SECRET && STOCKX_KEY && STOCKX_REFRESH ? { id: STOCKX_ID, secret: STOCKX_SECRET, key: STOCKX_KEY, refresh: STOCKX_REFRESH } : undefined,
 };
 if (testOnly) {
   const text = 'This is a test. Real alerts arrive the same way, with the shoe, price, store and a link.';
-  await sendMail(env, { from: env.EMAIL_FROM!, to: ['me'], subject: 'Deal Watcher test alert', html: `<p>${text}</p>`, text, markdown: `${text}\n\n[Open Deal Watcher](${env.APP_URL})${env.ALERTS ? ` · @${env.ALERTS.mention}` : ''}` }, crypto.randomUUID());
+  await sendMail(env, { from: env.EMAIL_FROM!, to: ['me'], subject: 'Shoe Deal Watcher test alert', html: `<p>${text}</p>`, text, markdown: `${text}\n\n[Open Shoe Deal Watcher](${env.APP_URL})${env.ALERTS ? ` · @${env.ALERTS.mention}` : ''}` }, crypto.randomUUID());
   console.log('Test alert sent');
   process.exit(0);
 }
