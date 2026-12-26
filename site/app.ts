@@ -140,7 +140,7 @@ ${best ? `<div class="best">${picture(best.o, 260)}<div><p class="big">${priceLi
     : `<div class="empty"><p>Nothing is being watched yet.</p><button data-action="add">Add a Watch</button></div>`;
 }
 const filterIds = ['search', 'fit', 'size', 'store', 'brand', 'type', 'sort'] as const;
-const startWith = { search: '', fit: 'men', size: '11', store: 'any', brand: 'any', type: 'any', sort: 'discount' };
+const startWith = { search: '', fit: 'men', size: '11', store: 'any', brand: 'any', type: 'daily', sort: 'discount' };
 const field = (id: string) => $<HTMLInputElement | HTMLSelectElement>(`#f-${id}`);
 function renderDeals() {
   const [search, fit, size, store, brand, type, sort] = filterIds.map((id) => field(id).value);
@@ -176,8 +176,8 @@ function renderStores() {
     return `<article class="card"><div class="watch-top"><h3>${esc(s.name)}</h3><span class="tag ${tone}">${label}</span></div>${s.last_success ? `<p class="soft">${s.product_count ? `${s.product_count} ${s.product_count === 1 ? 'shoe' : 'shoes'}, checked` : 'Checked'} ${esc(ago(s.last_success))}</p>` : ''}${why ? `<p class="soft">${esc(why)}</p>` : ''}<p class="links"><a href="${href(s.url)}" target="_blank" rel="noopener noreferrer">Visit ${esc(s.name)}</a></p></article>`;
   }).join('') || '<div class="empty"><p>No check has finished yet.</p></div>';
 }
-// Filters that are in use must not stay hidden behind a closed list.
-const openUsedFilters = () => { if (['store', 'brand', 'type'].some((id) => field(id).value !== 'any')) $<HTMLDetailsElement>('#more-filters').open = true; };
+// Filters changed from the usual ones must not stay hidden behind a closed list.
+const openUsedFilters = () => { if ((['store', 'brand', 'type'] as const).some((id) => field(id).value !== startWith[id])) $<HTMLDetailsElement>('#more-filters').open = true; };
 function renderStatus() {
   const next = nextCheck(), busy = !!waitingSince;
   const late = results && Date.now() - Date.parse(results.checkedAt) > 16 * 3600000;
