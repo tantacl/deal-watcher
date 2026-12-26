@@ -7,7 +7,17 @@ const origins = new Set([
   "https://www.misterrunning.com",
   "https://www.runningwarehouse.eu",
   "https://www.lifestylesports.com",
+  "https://www.runningwarehouse.com",
+  "https://www.altrarunning.com",
+  "https://heartbreak.run",
+  "https://www.fit2run.com",
+  "https://www.runnersplus.com",
+  "https://lukeslocker.com",
+  "https://portlandrunning.com",
+  "https://www.fleetfeet.com",
 ]);
+// US shops, read with the standard curl client under this app's own name.
+const usHosts = ["www.runningwarehouse.com", "www.altrarunning.com", "heartbreak.run", "www.fit2run.com", "www.runnersplus.com", "lukeslocker.com", "portlandrunning.com", "www.fleetfeet.com"];
 const policies = new Map<string, { text: string; until: number }>(),
   slots = new Map<string, number>();
 let warehouseCookies: string | undefined;
@@ -30,12 +40,12 @@ export class RetailerRequestError extends Error {
   }
 }
 async function document(url: URL, irelandVAT = false): Promise<string> {
-  const at = Math.max(Date.now(), (slots.get(url.origin) ?? 0) + 1000);
+  const at = Math.max(Date.now(), (slots.get(url.origin) ?? 0) + (url.hostname === "www.runningwarehouse.com" ? 5000 : url.hostname === "www.fleetfeet.com" ? 2000 : 1000));
   slots.set(url.origin, at);
   if (at > Date.now()) await Bun.sleep(at - Date.now());
   let status: number, text: string;
   if (
-    ["ie.sportsdirect.com", "www.runningwarehouse.eu"].includes(url.hostname)
+    ["ie.sportsdirect.com", "www.runningwarehouse.eu", ...usHosts].includes(url.hostname)
   ) {
     // This storefront stalls Bun's HTTP transport. Use the standard curl
     // client, without browser automation, impersonation, proxies or blocked APIs.
@@ -63,6 +73,7 @@ async function document(url: URL, irelandVAT = false): Promise<string> {
         ...(url.hostname === "www.runningwarehouse.eu"
           ? ["--cookie", warehouseCookieJar(), "--cookie-jar", warehouseCookieJar()]
           : []),
+        ...(usHosts.includes(url.hostname) ? ["--include", "--user-agent", "DealWatcher/0.5 (personal price checks)"] : []),
         ...(irelandVAT ? ["--data", "lang=en&vat=IE"] : []),
         url.href,
       ],
@@ -81,6 +92,14 @@ async function document(url: URL, irelandVAT = false): Promise<string> {
     const cut = body.lastIndexOf("\n");
     status = Number(body.slice(cut + 1));
     text = body.slice(0, cut);
+    if (usHosts.includes(url.hostname)) {
+      const split = text.indexOf("\r\n\r\n"),
+        currency = text.slice(0, split).match(/^set-cookie:\s*cart_currency=([A-Z]{3})/im)?.[1];
+      text = text.slice(split + 4);
+      // Shops can price by visitor location, for example while traveling.
+      if (status === 200 && currency && currency !== "USD")
+        throw new RetailerRequestError(`Shop is showing ${currency} prices here instead of US dollars`);
+    }
   } else {
     try {
       const r = await fetch(url, {

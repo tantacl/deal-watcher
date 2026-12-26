@@ -407,6 +407,9 @@ export interface CatalogueProduct {
   sku: string;
 }
 export interface CrawlCursor {
+  // Shoes named on the sale pages, and matches left unopened by the page limit.
+  listed?: number;
+  skipped?: number;
   snapshot?: string;
   pendingPages?: string[];
   seenPages?: string[];

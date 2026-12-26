@@ -1,0 +1,173 @@
+import type { Offer } from './types';
+import { cents, isProduct, StoreUnavailableError, type Product, type sources } from './sources';
+import { retailerPage, RetailerRequestError } from './retailer-http';
+import { usSize, usWidth, widthInTitle } from './us-sizes';
+type Source = (typeof sources)[number];
+const notRunningShoes = /\b(spikes?|cleats?|sandals?|slides?|clogs?|socks?|insoles?|boots?|gaiters?)\b/i;
+
+// The shop's own collection is the evidence that these are running shoes, so no
+// keyword test is needed; `collection` also tells road from trail.
+export function normalizeUs(p: Product, source: Source, now: string, collection = ''): Offer[] {
+  if (!isProduct(p) || notRunningShoes.test(p.title)) return [];
+  const sizeOption = p.options.find((o) => /size|sizing/i.test(o.name));
+  if (!sizeOption) return [];
+  const colorOption = p.options.find((o) => /colou?r|style/i.test(o.name));
+  const widthOption = p.options.find((o) => /width|^shoe fit$/i.test(o.name));
+  const tags = (Array.isArray(p.tags) ? p.tags : String(p.tags ?? '').split(',')).map((t) =>
+    String(t).trim().toLowerCase(),
+  );
+  const has = (words: RegExp) => words.test(p.title);
+  const tagged = (name: string) => tags.includes(name);
+  // A men's section settles the department only when the shoe itself doesn't say.
+  const section = /(^|-)wom[ae]ns?(-|$)/.test(collection) ? 'women' : /(^|-)m[ae]ns?(-|$)/.test(collection) ? 'men' : 'unknown';
+  const fit = has(/\b(kids?|youth|junior|boys?|girls?|toddler|infant)\b/i)
+    ? 'kids'
+    : has(/\b(unisex|all[ -]gender)\b/i) || (has(/\bwom[ae]n/i) && has(/\bm[ae]n/i))
+      ? 'unisex'
+      : has(/\bwom[ae]n/i)
+        ? 'women'
+        : has(/\bm[ae]n/i)
+          ? 'men'
+          : tagged('women') !== tagged('men')
+            ? tagged('women')
+              ? 'women'
+              : 'men'
+            : section;
+  const category =
+    has(/\btrail\b/i) || /trail/.test(collection) || tagged('trail')
+      ? 'trail'
+      : tagged('racing')
+        ? 'race'
+        : tagged('stability') || tagged('support')
+          ? 'stability'
+          : /road/.test(collection) || tagged('neutral')
+            ? 'daily'
+            : 'unknown';
+  return p.variants.flatMap((v) => {
+    if (!v || !Number.isSafeInteger(v.id) || v.id <= 0 || typeof v.available !== 'boolean') return [];
+    const options = [v.option1, v.option2, v.option3];
+    const option = (o?: { position: number }) => String((o && options[o.position - 1]) ?? '').trim();
+    const size = usSize(option(sizeOption)),
+      price = cents(v.price),
+      reference = cents(v.compare_at_price);
+    if (!size || price === null) return [];
+    // A dual-labeled size belongs to the listed department, or to both when the
+    // shop doesn't name one.
+    // A unisex shoe with plain sizes in a men's section is sold in men's sizes.
+    const plainFit = fit === 'unisex' && section === 'men' ? 'men' : fit;
+    const entries: { fit: string; size: string; suffix: string }[] = size.plain
+      ? plainFit === 'unknown' || plainFit === 'unisex'
+        ? []
+        : [{ fit: plainFit, size: size.plain, suffix: '' }]
+      : [
+          ...(fit === 'women' || fit === 'kids' ? [] : [{ fit: 'men', size: size.men!, suffix: ':m' }]),
+          ...(fit === 'men' || fit === 'kids' ? [] : [{ fit: 'women', size: size.women!, suffix: ':w' }]),
+        ];
+    const image = v.featured_image?.src ?? p.images[0]?.src ?? '';
+    return entries.flatMap((entry) => {
+      const width = widthOption ? usWidth(option(widthOption), entry.fit) : widthInTitle(p.title, entry.fit);
+      if (!width) return [];
+      return [
+        {
+          id: `${source.id}:${v.id}${entry.suffix}`,
+          source_id: source.id,
+          product_id: String(p.id),
+          title: p.title,
+          brand: p.vendor.replace(/^hoka one one$/i, 'Hoka').toUpperCase(),
+          category,
+          fit: entry.fit,
+          size_system: 'US',
+          size: entry.size,
+          width,
+          colour: option(colorOption),
+          price,
+          reference_price: reference && reference > price ? reference : null,
+          currency: 'USD',
+          image: image.startsWith('//') ? `https:${image}` : image,
+          url: `${source.url}/products/${encodeURIComponent(p.handle)}?variant=${v.id}`,
+          available: v.available ? 1 : 0,
+          checked_at: now,
+        },
+      ];
+    });
+  });
+}
+
+// Shops can switch currency by visitor location. Never store a price unless the
+// shop itself says it is a US store charging US dollars.
+async function confirmUsDollars(source: Source) {
+  const shop = JSON.parse(await retailerPage(`${source.url}/meta.json`)) as Record<string, unknown>;
+  if (shop.country !== 'US' || shop.currency !== 'USD')
+    throw new Error(`${source.name} did not confirm US dollar prices`);
+}
+
+export async function collectUs(source: Source, now: string) {
+  const result = new Map<string, Offer>();
+  let rejected = 0,
+    seen = 0,
+    held = 0;
+  try {
+    await confirmUsDollars(source);
+    // Some shops send very large product records, so their pages are kept shorter.
+    const pageSize = { fit2run: 50, runnersplus: 50, heartbreak: 100 }[source.id as string] ?? 250;
+    for (const collection of source.collections) {
+      const ids = new Set<number>();
+      for (let page = 1; ; page++) {
+        if (page > 40) throw new Error('Collection exceeded 10,000 products; snapshot withheld');
+        const data = JSON.parse(
+          await retailerPage(`${source.url}/collections/${collection}/products.json?limit=${pageSize}&page=${page}`),
+        ) as { products: unknown[] };
+        if (!Array.isArray(data.products)) throw new Error('Contract changed: products array missing');
+        for (const product of data.products) {
+          seen++;
+          if (!isProduct(product)) {
+            rejected++;
+            continue;
+          }
+          if (ids.has(product.id)) throw new Error('Store repeated a product across pages; snapshot withheld');
+          ids.add(product.id);
+          const offers = normalizeUs(product, source, now, collection);
+          if (!offers.length) held++;
+          for (const offer of offers) result.set(offer.id, offer);
+        }
+        if (data.products.length < pageSize) break;
+      }
+    }
+  } catch (error) {
+    // Blocked or unreachable shops keep their last good prices for browsing.
+    if (error instanceof RetailerRequestError) throw new StoreUnavailableError(error.message);
+    throw error;
+  }
+  if (seen > 0 && rejected / seen > 0.05)
+    throw new Error(`Contract validation failed for ${rejected}/${seen} products; snapshot quarantined`);
+  return { offers: [...result.values()], complete: true, rejected, seen, held };
+}
+
+// Fresh stock and price for one shoe, just before an email goes out.
+export async function verifyUs(offer: Offer, source: Source, now: string): Promise<Offer[]> {
+  const link = new URL(offer.url);
+  const handle = offer.url.startsWith(`${source.url}/products/`) && link.pathname.split('/').pop();
+  if (!handle) throw new Error('Product URL did not pass the allowlist');
+  const data = JSON.parse(await retailerPage(`${source.url}/products/${handle}.js`)) as Record<string, any>;
+  if (String(data.id) !== offer.product_id || !Array.isArray(data.variants)) throw new Error('Product identity changed');
+  const dollars = (n: unknown) => (Number.isSafeInteger(n) && (n as number) > 0 ? ((n as number) / 100).toFixed(2) : null);
+  const product = {
+    id: data.id,
+    title: data.title,
+    vendor: data.vendor,
+    tags: data.tags,
+    product_type: data.type ?? '',
+    handle: data.handle,
+    options: (data.options ?? []).map((o: any, i: number) => (typeof o === 'string' ? { name: o, position: i + 1 } : o)),
+    images: (data.images ?? []).map((i: any) => (typeof i === 'string' ? { src: i } : i)),
+    variants: data.variants.map((v: any) => ({
+      ...v,
+      price: dollars(v.price) ?? '',
+      compare_at_price: dollars(v.compare_at_price),
+    })),
+  } as Product;
+  // Road or trail comes from the collection, which a single product doesn't name.
+  const checked = normalizeUs(product, source, now, offer.fit === 'men' ? 'mens' : offer.fit === 'women' ? 'womens' : '').map((o) => ({ ...o, category: offer.category }));
+  if (!checked.length) throw new Error('No verified shoe sizes');
+  return checked;
+}

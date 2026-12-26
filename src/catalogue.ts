@@ -6,7 +6,7 @@ export interface CatalogueSource {
 }
 import { freshCutoff } from "./types";
 const fields =
-  "id,source_id,product_id,title,brand,category,fit,size_system,size,colour,price,reference_price,currency,image,url,available,checked_at";
+  "id,source_id,product_id,title,brand,category,fit,size_system,size,width,colour,price,reference_price,currency,image,url,available,checked_at";
 const columns = fields
   .split(",")
   .map((name) => `o.${name}`)
@@ -14,14 +14,13 @@ const columns = fields
 const eligible = (
   runId: string,
   pg = false,
-) => `o.available=1 AND o.checked_at>=? AND o.reference_price>o.price
-  AND o.price*100<=o.reference_price*80
+) => `o.available=1 AND o.checked_at>=?
   AND NOT EXISTS(SELECT 1 FROM product_checks p WHERE p.run_id=${runId}
     AND p.source_id=o.source_id AND p.product_id=o.product_id AND p.checked_at>=o.checked_at
     AND (p.status!='ok' OR NOT EXISTS(SELECT 1 FROM ${pg ? "jsonb_array_elements(p.payload::jsonb)" : "json_each(p.payload)"} v
       WHERE ${pg ? "v.value->>'id'" : "json_extract(v.value,'$.id')"}=o.id AND ${pg ? "(v.value->>'available')::integer" : "json_extract(v.value,'$.available')"}=1
       AND ${pg ? "(v.value->>'price')::integer" : "json_extract(v.value,'$.price')"}=o.price
-      AND ${pg ? "(v.value->>'reference_price')::integer" : "json_extract(v.value,'$.reference_price')"}=o.reference_price)))`;
+      AND ${pg ? "(v.value->>'reference_price')::integer" : "json_extract(v.value,'$.reference_price')"} IS ${pg ? "NOT DISTINCT FROM " : ""}o.reference_price)))`;
 const snapshotSql = (
   pg = false,
 ) => `SELECT ${columns},o.run_id FROM offer_snapshots o

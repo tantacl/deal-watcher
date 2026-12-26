@@ -16,7 +16,9 @@ export function groupOffers(offers: Offer[]) {
       o.price,
       o.reference_price,
       o.colour,
+      o.fit,
       o.size_system,
+      o.width,
     ].join("|");
     const found = groups.get(key);
     if (found) {

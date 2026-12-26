@@ -136,7 +136,7 @@ test("the Bun runner completes the scheduled pipeline and writes a private backu
   ]);
   expect(result.backup).toEqual({
     text: "LACEY01\nfixture-ciphertext",
-    mode: 0o600,
+    mode: process.platform === "win32" ? 0o666 : 0o600,
   });
 });
 

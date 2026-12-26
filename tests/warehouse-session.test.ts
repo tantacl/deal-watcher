@@ -12,7 +12,8 @@ test('Warehouse selects English/Ireland once, retains its private session and br
   if(url.hostname==='ie.sportsdirect.com')expect(cookie).toBe('');
   else {
    expect(cookie).toBeTruthy();if(jar)expect(cookie).toBe(jar);jar=cookie;
-   expect(statSync(cookie).mode&0o777).toBe(0o600);
+   // Windows has no owner-only file mode; its temp folder is already per user.
+   if(process.platform!=='win32')expect(statSync(cookie).mode&0o777).toBe(0o600);
    if(args.includes('--data')){
     expect(url.pathname).toBe('/');expect(args[args.indexOf('--data')+1]).toBe('lang=en&vat=IE');
     submissions++;writeFileSync(cookie,'country=IE');body='<option value="IE" selected>Ireland</option>';

@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https: data:; connect-src https://api.github.com; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#17141d" media="(prefers-color-scheme: dark)">
+<title>Deal Watcher</title>
+<link rel="icon" href="favicon.ico" sizes="32x32">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="style.css">
+<script src="app.js" defer></script>
+</head>
+<body>
+<header class="wrap top">
+  <a class="brand" href="./"><img src="icon.svg" width="44" height="44" alt=""><span>Deal Watcher</span></a>
+  <nav aria-label="Main" id="nav" hidden>
+    <button data-tab="watches" aria-current="page">Watches</button>
+    <button data-tab="deals">Deals</button>
+    <button data-tab="stores">Stores</button>
+    <button data-tab="settings">Settings</button>
+  </nav>
+</header>
+<main class="wrap">
+  <section id="connect" hidden>
+    <h1>Connect this device</h1>
+    <p>Your watches live in your private GitHub repository, so every device shows the same list. Each device needs a GitHub access token once. It’s stored only in this browser.</p>
+    <ol class="steps">
+      <li><a href="https://github.com/settings/personal-access-tokens/new?name=Deal+Watcher&amp;description=Saves+shoe+watches&amp;expires_in=366&amp;contents=write" target="_blank" rel="noopener noreferrer">Create a Token on GitHub</a>. The name and permission are already filled in.</li>
+      <li>Under <b>Repository access</b>, pick <b>Only select repositories</b> and choose <b id="repo-name"></b>.</li>
+      <li>Select <b>Generate token</b>, copy it, and paste it here.</li>
+    </ol>
+    <form id="connect-form">
+      <label class="field">Access token<input id="token" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_…" required></label>
+      <p class="error" id="connect-error" role="alert"></p>
+      <button class="primary" type="submit">Connect</button>
+    </form>
+  </section>
+  <div id="app" hidden>
+    <div class="status"><span id="status" role="status">Loading…</span><button id="check-now">Check Now</button></div>
+    <section id="tab-watches">
+      <div class="title"><h1>Watches</h1><button class="primary" data-action="add">Add a Watch</button></div>
+      <div id="watches" class="grid two"></div>
+    </section>
+    <section id="tab-deals" hidden>
+      <div class="title"><h1>Deals</h1><span id="deal-count" aria-live="polite"></span></div>
+      <div class="filters" id="filters">
+        <label class="wide">Shoe name<input type="search" id="f-search" placeholder="Any shoe" autocomplete="off" maxlength="60"></label>
+        <label>Department<select id="f-fit"><option value="any">Everyone</option><option value="men">Men’s</option><option value="women">Women’s</option><option value="kids">Kids’</option></select></label>
+        <label>US size<select id="f-size"><option value="any">Any size</option></select></label>
+        <details id="more-filters"><summary>More Filters</summary><div>
+        <label>Store<select id="f-store"><option value="any">All stores</option></select></label>
+        <label>Brand<select id="f-brand"><option value="any">Any brand</option></select></label>
+        <label>Type<select id="f-type"><option value="any">Any type</option><option value="daily">Everyday running</option><option value="stability">Support / stability</option><option value="race">Speed and racing</option><option value="trail">Trail running</option></select></label>
+        <label>Sort by<select id="f-sort"><option value="discount">Biggest discount</option><option value="price">Lowest price</option></select></label>
+        </div></details>
+      </div>
+      <div id="deals" class="grid"></div>
+      <button id="more" hidden>Show More Deals</button>
+      <p class="note">Discounts are measured against each store’s own list price. Prices exclude shipping.</p>
+    </section>
+    <section id="tab-stores" hidden>
+      <div class="title"><h1>Stores</h1></div>
+      <div id="stores" class="grid two"></div>
+    </section>
+    <section id="tab-settings" hidden>
+      <div class="title"><h1>Settings</h1></div>
+      <div class="card">
+        <h2>Alerts</h2>
+        <p>When a watched shoe meets your price, the check opens an issue in your private GitHub repository and GitHub emails you. Install the GitHub app on your phone to get it as a notification too.</p>
+        <p class="links"><a href="https://github.com/settings/notifications" target="_blank" rel="noopener noreferrer">Choose the Email Address</a><a id="issues-link" target="_blank" rel="noopener noreferrer">See Past Alerts</a></p>
+        <button id="test-alert">Send a Test Alert</button>
+      </div>
+      <div class="card">
+        <h2>Checks</h2>
+        <p>Stores are checked on GitHub every day around 8:07 AM and 8:07 PM Eastern. Your PC doesn’t need to be on.</p>
+        <p class="links"><a id="runs-link" target="_blank" rel="noopener noreferrer">See Recent Checks</a><a id="keys-link" target="_blank" rel="noopener noreferrer">Add eBay or StockX Keys</a></p>
+      </div>
+      <div class="card">
+        <h2>This device</h2>
+        <p>Connected to <b id="connected-repo"></b>. Watches and deal filters are saved there and match on all your devices.</p>
+        <button data-action="disconnect">Disconnect This Device</button>
+      </div>
+    </section>
+  </div>
+</main>
+<dialog id="watch-dialog" aria-labelledby="watch-title">
+  <form id="watch-form" novalidate>
+    <div class="title"><h2 id="watch-title">Add a watch</h2><button type="button" class="close" data-action="close" aria-label="Close">×</button></div>
+    <label class="field">What to watch<select name="kind"><option value="model">One shoe</option><option value="brand">A whole brand</option><option value="category">Any running shoe</option></select></label>
+    <label class="field" id="w-model">Shoe name<input name="model" maxlength="100" placeholder="Hoka Skyward X" list="names" autocomplete="off"><small>To skip a version, add it with a minus sign: “Hoka Skyward X -2”.</small></label><datalist id="names"></datalist>
+    <label class="field" id="w-brand" hidden>Brand<select name="brand"></select></label>
+    <label class="field" id="w-type" hidden>Type<select name="category"><option value="any">Any type</option><option value="daily">Everyday running</option><option value="stability">Support / stability</option><option value="race">Speed and racing</option><option value="trail">Trail running</option></select></label>
+    <div class="pair">
+      <label class="field">Department<select name="fit"><option value="men">Men’s</option><option value="women">Women’s</option><option value="kids">Kids’</option><option value="any">Adults (any)</option></select></label>
+      <label class="field">US size<select name="size"></select></label>
+    </div>
+    <label class="field">Width<select name="width"><option value="standard">Standard (men’s D, women’s B)</option><option value="wide">Wide (men’s 2E, women’s D)</option><option value="xwide">Extra wide</option><option value="narrow">Narrow</option><option value="">Any width</option></select></label>
+    <div class="pair">
+      <label class="field">Maximum price ($)<input name="budget" type="number" inputmode="decimal" min="15" max="500" step="any" placeholder="Any price"></label>
+      <label class="field">Minimum % off<input name="min_discount" type="number" inputmode="numeric" min="0" max="90" step="1" placeholder="Any discount"></label>
+    </div>
+    <p class="note">Fill in one or both. With both, a deal has to meet both. Every color counts, and prices exclude shipping.</p>
+    <p class="error" id="watch-error" role="alert"></p>
+    <button class="primary full" type="submit">Save the Watch</button>
+  </form>
+</dialog>
+<dialog id="confirm-dialog" aria-labelledby="confirm-text"><p id="confirm-text"></p><div class="actions"><button data-action="close">Cancel</button><button class="danger" id="confirm-yes"></button></div></dialog>
+<div id="toast" role="status" hidden></div>
+</body>
+</html>

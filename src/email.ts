@@ -1,8 +1,9 @@
 import type { Env, Watch } from './types';
 import { claim, digest, randomToken } from './identity';
 import { confirmationEmail } from './email-template';
+import { sendMail } from './mailer';
 export const emailReady = (env: Env) =>
-  !!(env.RESEND_API_KEY && env.EMAIL_FROM && env.APP_URL);
+  !!((env.ALERTS || env.GMAIL || (env.RESEND_API_KEY && env.EMAIL_FROM)) && env.APP_URL);
 export async function reserveDelivery(env: Env) {
   const limit = Math.min(
     100000,
@@ -32,6 +33,11 @@ export async function sendConfirmation(
   resend = false,
 ) {
   if (!emailReady(env)) return 'unavailable';
+  // Connecting the account already proved who owns this address.
+  if ((env.GMAIL?.user ?? env.INBOX) === watch.email) {
+    await env.DB.prepare('UPDATE watches SET email_verified=1 WHERE email=?').bind(watch.email).run();
+    return 'confirmed';
+  }
   const owner =
     watch.owner_id ??
     (
@@ -117,22 +123,22 @@ export async function sendConfirmation(
     .bind(now, owner, watch.email)
     .run();
   try {
-    const response = await fetch('https://api.resend.com/emails', {
+    const message = {
+      from: env.EMAIL_FROM,
+      to: [watch.email],
+      subject: env.OWNER ? 'Confirm your email for Deal Watcher' : 'One little click for happy feet 😊 — Lacey',
+      ...confirmationEmail(`${env.APP_URL}/confirm-email?token=${token}`, env.APP_URL!),
+    };
+    const response = env.GMAIL
+      ? (await sendMail(env, message, `confirm:${deliveryKey}`), new Response())
+      : await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${env.RESEND_API_KEY}`,
         'Content-Type': 'application/json',
         'Idempotency-Key': `confirm:${deliveryKey}`,
       },
-      body: JSON.stringify({
-        from: env.EMAIL_FROM,
-        to: [watch.email],
-        subject: 'One little click for happy feet 😊 — Lacey',
-        ...confirmationEmail(
-          `${env.APP_URL}/confirm-email?token=${token}`,
-          env.APP_URL!,
-        ),
-      }),
+      body: JSON.stringify(message),
       signal: AbortSignal.timeout(15000),
     });
     if (!response.ok) {

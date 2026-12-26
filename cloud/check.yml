@@ -1,0 +1,69 @@
+# Lives in the private data repository as .github/workflows/check.yml.
+name: Check the stores
+on:
+  schedule:
+    - cron: '7 8,20 * * *'
+      timezone: America/New_York
+  push:
+    branches: [main]
+    paths: [data/check-now.json]
+  workflow_dispatch:
+permissions:
+  contents: write
+  issues: write
+concurrency:
+  group: check
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Get the saved watches
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: saved
+      - name: Get the last results
+        run: |
+          mkdir results
+          if git -C saved fetch --quiet --depth=1 origin results; then git -C saved archive FETCH_HEAD | tar -x -C results; fi
+      - name: Get the app
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: tantacl/deal-watcher
+          path: app
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version-file: app/package.json
+      - run: bun install --frozen-lockfile --production --ignore-scripts
+        working-directory: app
+      - name: Check every store
+        working-directory: app
+        run: bun scripts/cloud-check.ts
+        env:
+          WATCHES_FILE: ../saved/data/watches.json
+          RESULTS_DIR: ../results
+          ON_REQUEST: ${{ github.event_name == 'push' }}
+          GITHUB_TOKEN: ${{ github.token }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          RESEND_TO: ${{ secrets.RESEND_TO }}
+          GMAIL_USER: ${{ secrets.GMAIL_USER }}
+          GMAIL_PASS: ${{ secrets.GMAIL_PASS }}
+          EBAY_ID: ${{ secrets.EBAY_ID }}
+          EBAY_SECRET: ${{ secrets.EBAY_SECRET }}
+          STOCKX_ID: ${{ secrets.STOCKX_ID }}
+          STOCKX_SECRET: ${{ secrets.STOCKX_SECRET }}
+          STOCKX_KEY: ${{ secrets.STOCKX_KEY }}
+          STOCKX_REFRESH: ${{ secrets.STOCKX_REFRESH }}
+      # The results branch always holds a single commit, so old prices never pile up.
+      - name: Save the results
+        if: ${{ !cancelled() }}
+        working-directory: results
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          [ -f state.sqlite ] || exit 0
+          git init --quiet --initial-branch=results
+          git add catalogue.json state.sqlite 2>/dev/null || git add state.sqlite
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit --quiet -m "Latest check"
+          for try in 1 2 3; do git push --quiet --force "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY.git" results && exit 0; sleep 5; done; exit 1

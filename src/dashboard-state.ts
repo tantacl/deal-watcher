@@ -1,6 +1,6 @@
 import type { Env, Watch } from "./types";
 const watchFields =
-  "id,kind,query,category,fit,size_system,size,colour,budget,min_discount,active,email_verified,created_at";
+  "id,kind,query,category,fit,size_system,size,width,colour,budget,min_discount,active,email_verified,created_at";
 // Keep private metadata in one indexed SQL request, bound to this device. No
 // address, owner capability, confirmation or unsubscribe token is returned.
 export async function dashboardState(env: Env, owner: string) {

@@ -1,5 +1,7 @@
 import {collectLifestyle,lifestyleStorefront} from './lifestyle';
-import type { Offer } from './types';
+import type { Env, Offer } from './types';
+import {shopRegion} from './shops';
+import {collectUs} from './us-shops';
 export const sources = [
  {id:'amphibian',name:'Amphibian King',url:'https://www.amphibianking.ie',adapter:'shopify',collections:['mens-running-shoes','womens-running-shoes'],sizeSystem:'UK'},
  {id:'runhub',name:'The Run Hub',url:'https://therunhub.ie',adapter:'shopify',collections:['all-footwear'],sizeSystem:'unknown'},
@@ -9,9 +11,22 @@ export const sources = [
  {id:'warehouse',name:'Running Warehouse Europe',url:'https://www.runningwarehouse.eu',adapter:'catalogue',collections:[],sizeSystem:'unknown'},
  {id:'lifestyle',name:'Life Style Sports',url:lifestyleStorefront,adapter:'lifestyle',collections:[],sizeSystem:'unknown'},
  {id:'sportsdirect',name:'Sports Direct',url:'https://ie.sportsdirect.com',adapter:'catalogue',collections:[],sizeSystem:'unknown'},
+ {id:'rwus',name:'Running Warehouse',url:'https://www.runningwarehouse.com',adapter:'catalogue',collections:[],sizeSystem:'US'},
+ // The /en-us/ path pins US prices wherever the visitor is.
+ {id:'altra',name:'Altra',url:'https://www.altrarunning.com/en-us',adapter:'shopify-us',collections:['mens-road-running-shoes','womens-road-running-shoes','mens-trail-running-shoes','womens-trail-running-shoes'],sizeSystem:'US'},
+ {id:'heartbreak',name:'Heartbreak Hill Running Company',url:'https://heartbreak.run',adapter:'shopify-us',collections:['mens-footwear','womens-footwear'],sizeSystem:'US'},
+ {id:'fit2run',name:'Fit2Run',url:'https://www.fit2run.com',adapter:'shopify-us',collections:['mens-sale-footwear','asics-superblast','hoka-mens-footwear'],sizeSystem:'US'},
+ {id:'runnersplus',name:'Runners Plus',url:'https://www.runnersplus.com',adapter:'shopify-us',collections:['mens-shoes'],sizeSystem:'US'},
+ {id:'lukes',name:'Luke’s Locker',url:'https://lukeslocker.com',adapter:'shopify-us',collections:['asics','hoka'],sizeSystem:'US'},
+ {id:'fleetfeet',name:'Fleet Feet',url:'https://www.fleetfeet.com',adapter:'catalogue',collections:[],sizeSystem:'US'},
+ {id:'ebay',name:'eBay',url:'https://www.ebay.com',adapter:'marketplace',collections:[],sizeSystem:'US'},
+ {id:'stockx',name:'StockX',url:'https://stockx.com',adapter:'marketplace',collections:[],sizeSystem:'US'},
+ {id:'portland',name:'Portland Running Company',url:'https://portlandrunning.com',adapter:'shopify-us',collections:['all-mens-shoes'],sizeSystem:'US'},
 ];
+// This app watches US shops. Without MARKET it runs the original Irish and EU list.
+export const shopsFor=(env:Pick<Env,'MARKET'>)=>sources.filter(s=>(shopRegion(s.id)==='US')===(env.MARKET==='US'));
 export interface Product { id:number; title:string; vendor:string; tags:string[]|string; product_type:string; handle:string; options:{name:string;position:number}[]; images:{src:string}[]; variants:{id:number;price:string;compare_at_price:string|null;available:boolean;option1:string|null;option2:string|null;option3:string|null;featured_image?:{src:string}|null}[]; }
-export function validProductHandle(value:unknown):value is string{return typeof value==='string'&&value.length<=200&&/^[\p{L}\p{N}\p{S}][\p{L}\p{N}\p{M}\p{S}-]*$/u.test(value);}
+export function validProductHandle(value:unknown):value is string{return typeof value==='string'&&value.length<=200&&/^[\p{L}\p{N}\p{S}][\p{L}\p{N}\p{M}\p{S}_-]*$/u.test(value);}
 export function cents(value:unknown):number|null {if(typeof value!=='string'||!/^\d+(?:\.\d{1,2})?$/.test(value))return null;const [whole,fraction='']=value.split('.');const n=Number(whole)*100+Number(fraction.padEnd(2,'0'));return Number.isSafeInteger(n)&&n>0&&n<=150000?n:null;}
 export function isProduct(value:unknown):value is Product {
  if(!value||typeof value!=='object')return false;const p=value as Product;
@@ -41,6 +56,7 @@ export function normalize(p:Product,source:typeof sources[number],now:string):Of
 }
 export async function collect(source:typeof sources[number],now:string) {
  if(source.adapter==='lifestyle')return collectLifestyle(now);
+ if(source.adapter==='shopify-us')return collectUs(source,now);
  if(['catalogue','twentyone'].includes(source.adapter))throw new Error('This source requires the checkpointed catalogue collector');
  const result=new Map<string,Offer>();let complete=true,rejected=0,seen=0,held=0;
  const deadline=Date.now()+45000;

@@ -1,6 +1,6 @@
 import type { Env, Offer, Statement } from "./types";
 const fields =
-  "id,source_id,product_id,title,brand,category,fit,size_system,size,colour,price,reference_price,currency,image,url,available,checked_at";
+  "id,source_id,product_id,title,brand,category,fit,size_system,size,width,colour,price,reference_price,currency,image,url,available,checked_at";
 const names = fields.split(",") as (keyof Offer)[];
 // Multi-row VALUES keeps each statement below SQLite's portable 999-parameter
 // ceiling and avoids repeatedly decoding large JSON objects on the remote DB.
@@ -39,7 +39,7 @@ export function offerStatements(
           ...rows.flatMap((row) => [
             key,
             runId,
-            ...names.map((name) => row[name]),
+            ...names.map((name) => row[name] ?? (name === "width" ? "" : null)),
           ]),
         ),
       );

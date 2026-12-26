@@ -13,6 +13,10 @@
     "build": "bun scripts/build.ts",
     "check": "bun check --no-script",
     "test": "bun test",
+    "deals": "bun scripts/check-deals.ts",
+    "gmail": "bun scripts/connect.ts gmail",
+    "connect": "bun scripts/connect.ts",
+    "schedule": "bun scripts/schedule.ts",
     "scan": "bun scripts/run-jobs.ts",
     "smoke": "bun scripts/browser-smoke.ts",
     "smoke:ci": "bun scripts/check-browser-smoke.ts",
@@ -21,14 +25,17 @@
     "db:migrate": "bun scripts/database.ts migrate",
     "db:backup": "bun scripts/database.ts backup",
     "db:restore": "bun scripts/database.ts restore",
+    "build:site": "bun scripts/build-site.ts",
     "build:archive": "bun scripts/build-archive.ts"
   },
   "devDependencies": {
     "@types/bun": "1.4.4",
+    "@types/nodemailer": "^8.0.2",
     "typescript": "7.0.2"
   },
   "dependencies": {
-    "@libsql/client": "0.18.0"
+    "@libsql/client": "0.18.0",
+    "nodemailer": "11.4.0"
   },
   "license": "MIT",
   "repository": {

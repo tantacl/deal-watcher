@@ -4,6 +4,10 @@ import {lifestyleProduct} from './lifestyle';
 import {warehouseProduct} from './warehouse';
 import {misterProduct} from './misterrunning';
 import {sportsProduct} from './sportsdirect';
+import {verifyUs} from './us-shops';
+import {warehouseUsProduct} from './warehouse-us';
+import {fleetFeetProduct} from './fleetfeet';
+import {verifyMarketplace} from './marketplaces';
 import type { Env, Offer } from './types';
 import { normalize, sources, validProductHandle,type Product } from './sources';
 export class ProductCheckRequired extends Error {}
@@ -16,6 +20,10 @@ export async function validateProduct(env:Env,runId:string,offer:Offer):Promise<
  try {
   if(source?.adapter==='twentyone'){const state=await env.DB.prepare('SELECT status,error FROM sources WHERE id=?').bind(source.id).first<{status:string;error:string|null}>();if(state?.status==='error'&&state.error?.includes('21RUN paused'))throw new Error(state.error);checked=await twentyOneProduct(offer.url,new Date().toISOString());}
   else if(source?.adapter==='lifestyle'){checked=await lifestyleProduct(offer.url,new Date().toISOString());}
+  else if(source?.id==='rwus'){checked=await warehouseUsProduct(offer.url,new Date().toISOString());}
+  else if(source?.id==='fleetfeet'){checked=await fleetFeetProduct(offer.url,new Date().toISOString());}
+  else if(source?.adapter==='marketplace'){checked=await verifyMarketplace(env,offer,new Date().toISOString());}
+  else if(source?.adapter==='shopify-us'){checked=await verifyUs(offer,source,new Date().toISOString());}
   else if(source?.id==='warehouse'){checked=await warehouseProduct(offer.url,new Date().toISOString());}
   else if(source?.id==='misterrunning'){checked=await misterProduct(offer.url,new Date().toISOString());}
   else if(source?.id==='sportsdirect'){checked=await sportsProduct(offer.url,new Date().toISOString());}
@@ -40,5 +48,5 @@ export async function validateProduct(env:Env,runId:string,offer:Offer):Promise<
  return checked;
 }
 export function sameVerifiedOffer(collected:Offer,live:Offer) {
- return collected.id===live.id&&collected.product_id===live.product_id&&live.available===1&&collected.price===live.price&&collected.reference_price===live.reference_price&&collected.size_system===live.size_system&&collected.size===live.size&&collected.fit===live.fit&&collected.colour===live.colour&&collected.brand===live.brand&&collected.title===live.title;
+ return collected.id===live.id&&collected.product_id===live.product_id&&live.available===1&&collected.price===live.price&&collected.reference_price===live.reference_price&&collected.size_system===live.size_system&&collected.size===live.size&&(collected.width||'')===(live.width||'')&&collected.fit===live.fit&&collected.colour===live.colour&&collected.brand===live.brand&&collected.title===live.title;
 }

@@ -1,7 +1,7 @@
 import type { Env, Offer } from "./types";
-import { freshCutoff } from "./types";
+import { discount, freshCutoff } from "./types";
 import { groupOffers } from "./offer-groups";
-import { sources as approved } from "./sources";
+import { shopsFor } from "./sources";
 import { shopLocation } from "./shops";
 import { currentDeals } from "./catalogue";
 type Group = ReturnType<typeof groupOffers>[number];
@@ -19,13 +19,12 @@ type Source = {
   inventory?: unknown;
 };
 const key = (id: string) => `public:shop:${id}`;
+// Kept for alerts: everything in stock, since a watch can set its own terms.
+export const storedOffers = (offers: Offer[]) =>
+  offers.filter((o) => o.available === 1);
+// Shown under Deals: anything the shop has actually marked down.
 export const saleOffers = (offers: Offer[]) =>
-  offers.filter(
-    (o) =>
-      o.available === 1 &&
-      o.reference_price !== null &&
-      o.price * 100 <= o.reference_price * 80,
-  );
+  offers.filter((o) => o.available === 1 && discount(o) >= 1);
 export function publicSourceStatement(
   env: Env,
   source: Source,
@@ -50,7 +49,7 @@ export async function readPublicCatalogue(env: Env) {
   const cutoff = freshCutoff();
   const offers: Group[] = [],
     sources = [];
-  for (const config of approved) {
+  for (const config of shopsFor(env)) {
     const record = records.get(key(config.id));
     let source: Source = record?.source ?? {
       id: config.id,
@@ -61,7 +60,10 @@ export async function readPublicCatalogue(env: Env) {
       last_attempt: null,
       last_success: null,
       product_count: 0,
-      error: "No published catalogue yet",
+      error:
+        config.adapter === "marketplace"
+          ? `Double-click “Connect ${config.name}” in the Deal Watcher folder on your PC to turn this on.`
+          : "No published catalogue yet",
     };
     source = {
       ...source,
@@ -75,8 +77,7 @@ export async function readPublicCatalogue(env: Env) {
             (o) =>
               o.available === 1 &&
               o.checked_at >= cutoff &&
-              o.reference_price !== null &&
-              o.price * 100 <= o.reference_price * 80,
+              discount(o) >= 1,
           )
         : [];
     offers.push(...groups);

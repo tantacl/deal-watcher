@@ -1,10 +1,21 @@
-import type { Offer } from "./types";
+import type { Offer, Watch } from "./types";
 import { ProductValidationError, type CrawlCursor } from "./twentyone";
 import { retailerPage } from "./retailer-http";
 import { sportsListing, sportsOffers } from "./sportsdirect";
 import { misterListing, misterOffers } from "./misterrunning";
 import { warehouseListing, warehouseOffers, warehouseLink } from "./warehouse";
+import { fleetFeetListing, fleetFeetOffers, fleetFeetSeed } from "./fleetfeet";
+import { productsPerCheck, warehouseUsListing, warehouseUsOffers } from "./warehouse-us";
 export const pagedRetailers = {
+  fleetfeet: { seeds: [fleetFeetSeed], listing: fleetFeetListing, product: fleetFeetOffers },
+  rwus: {
+    seeds: [
+      "https://www.runningwarehouse.com/catpage-SALEMS.html",
+      "https://www.runningwarehouse.com/catpage-SALEWS.html",
+    ],
+    listing: warehouseUsListing,
+    product: warehouseUsOffers,
+  },
   sportsdirect: {
     seeds: ["https://ie.sportsdirect.com/sale/running/shoes"],
     listing: sportsListing,
@@ -31,6 +42,7 @@ export async function retailerStep(
   id: keyof typeof pagedRetailers,
   cursor: CrawlCursor | null,
   now: string,
+  watches: Watch[] = [],
 ) {
   const connector = pagedRetailers[id],
     state: CrawlCursor = cursor
@@ -60,6 +72,7 @@ export async function retailerStep(
     const page = connector.listing(
         await retailerPage(state.pageUrl),
         state.pageUrl,
+        watches,
       ),
       fingerprint =
         new URL(state.pageUrl).pathname +
@@ -77,6 +90,12 @@ export async function retailerStep(
       );
     (state.seenPages ??= []).push(state.pageUrl);
     (state.fingerprints ??= []).push(fingerprint);
+    if ("listed" in page) {
+      state.listed = (state.listed ?? 0) + Number(page.listed);
+      const room = Math.max(0, productsPerCheck - state.seen.length);
+      state.skipped = (state.skipped ?? 0) + Math.max(0, page.products.length - room);
+      page.products.splice(room);
+    }
     state.queue = page.products
       .filter((url) => !state.seen.includes(url))
       .map((url) => ({ url, sku: "" }));
@@ -84,6 +103,8 @@ export async function retailerStep(
     state.pages++;
     state.pageUrl = page.next ?? state.pendingPages?.shift() ?? null;
   }
+  // Where only a few watched shoes are opened, one odd page must not hide the rest.
+  const tolerated = state.listed ? 0.5 : 0.05;
   // A checkpoint budget, never a catalogue-size/product-name limit.
   for (let n = 0; n < 4 && state.queue.length; n++) {
     const item = state.queue[0];
@@ -117,15 +138,15 @@ export async function retailerStep(
     }
     state.products++;
     state.queue.shift();
-    if ((state.rejected ?? 0) > Math.max(3, state.products * 0.05))
+    if ((state.rejected ?? 0) > Math.max(3, state.products * tolerated))
       throw new ProductValidationError(
-        "Over 5% of retailer products failed validation; snapshot withheld",
+        "Too many retailer products failed validation; snapshot withheld",
       );
   }
   const done = !state.pageUrl && !state.queue.length;
-  if (done && (state.rejected ?? 0) > state.products * 0.05)
+  if (done && (state.rejected ?? 0) > state.products * tolerated)
     throw new ProductValidationError(
-      "Over 5% of retailer products failed validation; snapshot withheld",
+      "Too many retailer products failed validation; snapshot withheld",
     );
   return { offers, cursor: state, done };
 }

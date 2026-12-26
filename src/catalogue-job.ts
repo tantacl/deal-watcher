@@ -4,10 +4,10 @@ import {
   publicFailureStatement,
   canRetainPublished,
   publicProgressStatement,
-  saleOffers,
+  storedOffers,
 } from "./public-catalogue";
 import { currentDeals } from "./catalogue";
-import type { Env } from "./types";
+import type { Env, Watch } from "./types";
 import {
   twentyOneStep,
   RetryableRequestError,
@@ -77,6 +77,7 @@ export async function advanceCatalogue(
   if (active) runId = active.key.split(":")[1];
   else {
     if (
+      !env.FRESH &&
       blocked?.last_success &&
       scheduleSlot(new Date(blocked.last_success)) === scheduleSlot()
     )
@@ -205,6 +206,14 @@ export async function advanceCatalogue(
             sourceId as keyof typeof pagedRetailers,
             cursor,
             now,
+            // These shops open only the shoes someone is watching.
+            ["rwus", "fleetfeet"].includes(sourceId)
+              ? (
+                  await env.DB.prepare(
+                    "SELECT * FROM watches WHERE active=1 AND size_system='US'",
+                  ).all<Watch>()
+                ).results
+              : [],
           );
     result.cursor.snapshot = snapshot;
     const observed = inventorySummary(result.offers);
@@ -224,7 +233,7 @@ export async function advanceCatalogue(
         `Updating catalogue: ${progress}`,
         now,
       ),
-      ...offerStatements(env, runId, saleOffers(result.offers), snapshot),
+      ...offerStatements(env, runId, storedOffers(result.offers), snapshot),
       env.DB.prepare(
         "INSERT INTO app_state(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
       ).bind(key, JSON.stringify(result.cursor)),
@@ -244,7 +253,8 @@ export async function advanceCatalogue(
           .bind(sourceId)
           .first<{ product_count: number }>();
       if (
-        !audit.products ||
+        // Nothing watched is on sale: a valid, empty result.
+        (!audit.products && !result.cursor.listed) ||
         ((previous?.product_count ?? 0) > 50 &&
           audit.products < previous!.product_count * 0.5)
       )
@@ -269,7 +279,9 @@ export async function advanceCatalogue(
             live_snapshot_id: snapshot,
             error: rejected
               ? `${rejected} conflicting products withheld`
-              : null,
+              : result.cursor.skipped
+                ? `${result.cursor.skipped} more matching shoes were not opened. Narrower watches will reach them.`
+                : null,
             inventory: { snapshot, checkedAt: now, ...audit },
           },
           visible,

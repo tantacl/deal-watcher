@@ -1,5 +1,5 @@
 import type { Env, Offer, Watch } from './types';
-import { categories, discount, freshCutoff, matches } from './types';
+import { categories, discount, freshCutoff, matches, money } from './types';
 import { initializeSources, scan } from './scan';
 import {advanceCatalogue} from './catalogue-job';
 import { device, digest, rateLimit } from './identity';
@@ -13,18 +13,20 @@ import { currentDeals, type CatalogueSource } from './catalogue';
 import { dashboardState } from './dashboard-state';
 import { shoeCards } from './shoe-identity';
 import { releaseUnsentRecommendations } from './recommendations';
+import { widthLabel, widths, type Width } from './us-sizes';
+import { anyPrice } from './types';
 import html from '../public/index.html' with {type:'text'};
 import css from '../public/style.css' with {type:'text'};
 const signedEmailRoutes=new Set(['/confirm-email','/unsubscribe','/unsubscribe-all','/api/unsubscribe']);
 const json=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json','Cache-Control':'no-store'}});
 import {groupOffers} from './offer-groups';
 export {groupOffers} from './offer-groups';
-import {readPublicCatalogue} from './public-catalogue';
+import {readPublicCatalogue,saleOffers} from './public-catalogue';
 import{jsonStream}from './json-stream';
 async function body(request:Request) { if(Number(request.headers.get('Content-Length'))>12000)throw new Error('Request too large');const text=await request.text();if(text.length>12000)throw new Error('Request too large');return JSON.parse(text) as Record<string,unknown>; }
 export async function handle(request:Request,env:Env,clientCode:string):Promise<Response> {
  const identity=await device(request);
- const response=await route(request,env,clientCode,identity.owner);
+ const response=await route(request,env,clientCode,env.OWNER??identity.owner);
  // Random device capability, never an email address or a browser-readable identifier.
  if(['/api/dashboard','/api/watchlist','/confirm-email'].includes(new URL(request.url).pathname))response.headers.set('Set-Cookie',identity.cookie);
  response.headers.set('X-Content-Type-Options','nosniff');
@@ -59,8 +61,8 @@ async function route(request:Request,env:Env,clientCode:string,user:string):Prom
   return json({error:'Not found'},404);
  }
  if(path==='/email-preview'){
-  const offers=shoeCards(await currentDeals(env,2000)).slice(0,3).flatMap(c=>c.options.slice(0,3));
-  return new Response(digestEmail(offers,env.APP_URL??url.origin,'/#my-watches',true).html,{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'}});
+  const offers=shoeCards(saleOffers(await currentDeals(env)).slice(0,2000)).slice(0,3).flatMap(c=>c.options.slice(0,3));
+  return new Response(digestEmail(offers,env.APP_URL??url.origin,'/#my-watches',true,!!env.OWNER).html,{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'}});
  }
  if(path==='/confirm-email'){
   if(method!=='GET'&&method!=='POST')return new Response('Use GET or POST',{status:405});
@@ -82,8 +84,8 @@ async function route(request:Request,env:Env,clientCode:string,user:string):Prom
    ]);
    const watches=(await env.DB.prepare('SELECT * FROM watches WHERE owner_id=? AND email=? AND active=1').bind(row.owner_id,row.email).all<Watch>()).results;
    const cards=shoeCards((await currentDeals(env)).filter(o=>watches.some(w=>matches(w,o))));
-   const preview=cards.slice(0,3).map(c=>`<article class="confirmation-find"><h2>${escapeHtml(c.offer.title)}</h2>${c.options.map(o=>`<a href="${escapeHtml(o.url)}" target="_blank" rel="noopener noreferrer">${shopFlag(o.source_id)} ${escapeHtml(approvedSources.find(s=>s.id===o.source_id)?.name??o.source_id)} · ${escapeHtml(o.size_system==='unknown'?'Shop size':o.size_system)} ${escapeHtml(o.size)} · €${(o.price/100).toFixed(2)} ↗</a>`).join('')}</article>`).join('');
-   return page('Email confirmed 😊',cards.length?`Your alerts are active. ${cards.length} matching ${cards.length===1?'shoe':'shoes'} in the latest check. Here’s a peek:`:'Your alerts are active. No matching deals right now. New alerts for this email will activate immediately in this browser.',undefined,preview+'<p>Checks at 08:00 and 20:00, Dublin time. We only send sale emails for new matches—no empty emails.</p>');}
+   const preview=cards.slice(0,3).map(c=>`<article class="confirmation-find"><h2>${escapeHtml(c.offer.title)}</h2>${c.options.map(o=>`<a href="${escapeHtml(o.url)}" target="_blank" rel="noopener noreferrer">${shopFlag(o.source_id)} ${escapeHtml(approvedSources.find(s=>s.id===o.source_id)?.name??o.source_id)} · ${escapeHtml(o.size_system==='unknown'?'Shop size':o.size_system)} ${escapeHtml(o.size)}${widthLabel(o.width)} · ${money(o.price,o.currency)} ↗</a>`).join('')}</article>`).join('');
+   return page('Email confirmed 😊',cards.length?`Your alerts are active. ${cards.length} matching ${cards.length===1?'shoe':'shoes'} in the latest check. Here’s a peek:`:'Your alerts are active. No matching deals right now. New alerts for this email will activate immediately in this browser.',undefined,preview+'<p>We only send sale emails for new matches—no empty emails.</p>');}
   return page('Confirm your email.','One click, and we’ll keep an eye out for you.','Confirm my email');
  }
  if(path==='/unsubscribe-all'||path==='/api/unsubscribe'){
@@ -109,9 +111,14 @@ async function route(request:Request,env:Env,clientCode:string,user:string):Prom
  }
  if(path.startsWith('/api/')){
   if(method!=='GET' && request.headers.get('Origin') && request.headers.get('Origin')!==url.origin)return json({error:'Origin mismatch'},403);
-  if(path==='/api/watchlist'&&method==='GET')return json(await dashboardState(env,user));
+  if(path==='/api/watchlist'&&method==='GET'){
+   // Counted here because Deals lists only markdowns, while a watch can match a
+   // full-price shoe that is under its target price.
+   const state=await dashboardState(env,user),rows=state.watches.length?await currentDeals(env):[];
+   return json({...state,watches:state.watches.map(w=>({...w,matchCount:shoeCards(rows.filter(o=>matches(w,o))).length}))});
+  }
   if(path==='/api/catalogue'&&method==='GET'){
-   const response=jsonStream({...await readPublicCatalogue(env),emailReady:emailReady(env),nextCheck:nextCheck()});
+   const response=jsonStream({...await readPublicCatalogue(env),emailReady:emailReady(env),automatic:!!env.SCHEDULED,nextCheck:nextCheck()});
    response.headers.set('Vercel-CDN-Cache-Control','public, s-maxage=60, stale-while-revalidate=300');
    return response;
   }
@@ -119,9 +126,9 @@ async function route(request:Request,env:Env,clientCode:string,user:string):Prom
    const sourceQuery=()=>env.DB.prepare("SELECT s.*,a.value AS inventory FROM sources s LEFT JOIN app_state a ON a.key='source-summary:'||s.id ORDER BY CASE s.adapter WHEN 'planned' THEN 1 ELSE 0 END,s.name").all<CatalogueSource & Record<string,unknown>>();
    let sourceRows=await sourceQuery();if(!sourceRows.results.length){await initializeSources(env);sourceRows=await sourceQuery();}
    const [rows,state]=await Promise.all([currentDeals(env,-1,sourceRows.results),dashboardState(env,user)]);
-   const response=json({...state,offers:groupOffers(rows),sources:sourceRows.results.map(s=>{
+   const response=json({...state,offers:groupOffers(saleOffers(rows)),sources:sourceRows.results.map(s=>{
     const inventory=typeof s.inventory==='string'?JSON.parse(s.inventory):null;
-    return {...s,inventory:inventory?.snapshot===s.live_snapshot_id?inventory:null,current_deals:new Set(rows.filter(o=>o.source_id===s.id).map(o=>o.product_id)).size,...shopLocation(s.id)};
+    return {...s,inventory:inventory?.snapshot===s.live_snapshot_id?inventory:null,current_deals:new Set(saleOffers(rows).filter(o=>o.source_id===s.id).map(o=>o.product_id)).size,...shopLocation(s.id)};
    }),nextCheck:nextCheck(),watches:state.watches.map(w=>({...w,matchCount:shoeCards(rows.filter(o=>matches(w,o))).length})),emailReady:emailReady(env)});
    return response;
   }
@@ -136,9 +143,10 @@ async function route(request:Request,env:Env,clientCode:string,user:string):Prom
   if(!request.headers.get('Cookie')?.match(/(?:^|;\s*)brave_device=[a-f0-9]{64}(?:;|$)/))return json({error:'Please allow cookies for this site, then refresh to save your watch.'},401);
   if(method!=='GET'&&method!=='DELETE'&&!request.headers.get('Content-Type')?.startsWith('application/json'))return json({error:'Please submit using the form'},415);
   if(path==='/api/watches'&&method==='POST'){
-   const data=await body(request);const kind=String(data.kind),query=String(data.query??'').trim(),category=String(data.category??'any'),fit=String(data.fit),size=String(data.size),budget=Number(data.budget),min=Number(data.min_discount??25),email=String(data.email??'').trim().toLowerCase(),sizeSystem=String(data.size_system??'UK');
-   if(sizeSystem!=='UK'&&!(kind==='model'&&approvedSources.some(s=>sizeSystem===`STORE:${s.id}`)))return json({error:'Choose a supported size system'},400);
-   if(!['category','brand','model'].includes(kind)||!categories.includes(category as typeof categories[number])||!['men','women','kids','any'].includes(fit)||!/^\d{1,2}(\.5)?$/.test(size)||Number(size)<(fit==='kids'?.5:2)||Number(size)>(fit==='kids'?13.5:15)||!Number.isFinite(budget)||budget<1500||budget>50000||!Number.isInteger(budget)||![20,25,30,40].includes(min)||query.length>100||(kind!=='category'&&!query))return json({error:'Check your shoe, size and budget'},400);
+   const data=await body(request);const kind=String(data.kind),query=String(data.query??'').trim(),category=String(data.category??'any'),fit=String(data.fit),size=String(data.size),budget=data.budget==null?anyPrice:Number(data.budget),min=Number(data.min_discount??25),width=String(data.width??''),email=String(data.email??'').trim().toLowerCase(),sizeSystem=String(data.size_system??'UK');
+   if(!['UK','US'].includes(sizeSystem)&&!(kind==='model'&&approvedSources.some(s=>sizeSystem===`STORE:${s.id}`)))return json({error:'Choose a supported size system'},400);
+   if(!['category','brand','model'].includes(kind)||!categories.includes(category as typeof categories[number])||!['men','women','kids','any'].includes(fit)||!/^\d{1,2}(\.5)?$/.test(size)||Number(size)<(fit==='kids'?.5:2)||Number(size)>(fit==='kids'?13.5:sizeSystem==='US'?18:15)||(width&&!widths.includes(width as Width))||!Number.isFinite(budget)||budget<1500||(budget>50000&&budget!==anyPrice)||!Number.isInteger(budget)||!Number.isInteger(min)||min<0||min>90||query.length>100||(kind!=='category'&&!query))return json({error:'Check your shoe, size and budget'},400);
+   if(budget===anyPrice&&!min)return json({error:'Set a maximum price, a minimum discount, or both'},400);
    if(data.consent!==true)return json({error:'Please agree to email alerts for this watch'},400);
    if(email.length>254||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return json({error:'Enter a valid email address'},400);
    const emailCount=await env.DB.prepare('SELECT count(*) n FROM watches WHERE email=?').bind(email).first<{n:number}>();if((emailCount?.n??0)>=50)return json({error:'This email has reached the watch limit. Remove an old watch first.'},400);
@@ -146,7 +154,7 @@ async function route(request:Request,env:Env,clientCode:string,user:string):Prom
    if(!await rateLimit(env,request,'watch',60))return json({error:'Too many watches created. Please try again in an hour.'},429);
    const id=crypto.randomUUID(),now=new Date().toISOString();
    const verified=await env.DB.prepare('SELECT owner_id FROM email_identities WHERE owner_id=? AND email=? AND verified_at IS NOT NULL').bind(user,email).first();
-   await env.DB.prepare('INSERT INTO watches(id,owner_id,email,kind,query,category,fit,size_system,size,colour,budget,min_discount,created_at,consent_at,unsubscribe_token) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)').bind(id,user,email,kind,query,category,fit,sizeSystem,String(Number(size)),String(data.colour??'').trim().slice(0,60),budget,min,now,now,crypto.randomUUID()).run();
+   await env.DB.prepare('INSERT INTO watches(id,owner_id,email,kind,query,category,fit,size_system,size,width,colour,budget,min_discount,created_at,consent_at,unsubscribe_token) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)').bind(id,user,email,kind,query,category,fit,sizeSystem,String(Number(size)),width,String(data.colour??'').trim().slice(0,60),budget,min,now,now,crypto.randomUUID()).run();
    if(verified){await env.DB.batch([env.DB.prepare('UPDATE watches SET email_verified=1 WHERE id=?').bind(id),env.DB.prepare('UPDATE subscribers SET unsubscribed=0 WHERE email_hash=?').bind(await digest(email))]);return json({id,confirmation:'confirmed'},201);}
    return json({id,confirmation:await sendConfirmation(env,{id,email})},201);
   }
@@ -166,7 +174,7 @@ async function route(request:Request,env:Env,clientCode:string,user:string):Prom
   }
   return json({error:'Not found'},404);
  }
- if(path==='/'&&method==='GET')return new Response(html as unknown as string,{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'strict-origin-when-cross-origin','Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' https://cdn.shopify.com https://images.21run.com https://img.runningwarehouse.eu https://www.lifestylesports.com https://www.misterrunning.com https://cdn.media.amplience.net data:; font-src 'self'; connect-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'"}});
+ if(path==='/'&&method==='GET')return new Response(html as unknown as string,{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'strict-origin-when-cross-origin','Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' https://cdn.shopify.com https://images.21run.com https://img.runningwarehouse.eu https://img.runningwarehouse.com https://www.lifestylesports.com https://www.misterrunning.com https://cdn.media.amplience.net data:; font-src 'self'; connect-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'"}});
  return new Response('Not found',{status:404});
 }
 function page(title:string,message:string,button?:string,extra='') {return new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="strict-origin"><title>Lacey</title><link rel="stylesheet" href="/style.css"></head><body><main class="message-page"><a href="/" class="brand">lacey 😊</a><h1>${title}</h1><p>${message}</p>${extra}${button?`<form method="post"><button class="button button-dark">${button}</button></form>`:''}<a href="/" class="text-link">Back to deals</a></main></body></html>`,{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Referrer-Policy':'strict-origin'}});}
