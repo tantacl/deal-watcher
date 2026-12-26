@@ -1,7 +1,7 @@
 // The whole page. It reads and writes one private GitHub repository through
 // GitHub's own interface; there is no other server.
 import { anyPrice, discount, freshCutoff, matches, money, type Offer } from '../src/types';
-import { asWatch, inSize, maxWatches, urlFor, watchProblem, type Group, type Results, type SavedWatch, type Settings } from '../src/saved';
+import { asWatch, inSize, maxWatches, twoPerColorway, urlFor, watchProblem, type Group, type Results, type SavedWatch, type Settings } from '../src/saved';
 import { colorway } from '../src/colorway';
 import { nextCheck, setTimeZone } from '../src/schedule';
 import { shoeIdentity } from '../src/shoe-identity';
@@ -113,13 +113,14 @@ function ago(time: string) {
 const terms = (w: SavedWatch) => [w.budget < anyPrice ? `${money(w.budget, 'USD')} or less` : '', w.min_discount ? `${w.min_discount}% off or more` : ''].filter(Boolean).join(' and ');
 const nameOf = (w: SavedWatch) => (w.kind === 'category' ? types[w.category] : w.query);
 const shoeTitle = (o: Offer) => o.title.replace(/\b(?:men[’']?s|women[’']?s)\b/gi, '').replace(/\s+(?:(?:road\s+)?running\s+)?shoes?$/i, '').replace(/\s+/g, ' ').trim();
-// Every color in the watch's size, cheapest first; `good` ones meet its terms.
+// The two best prices for each color in the watch's size; `good` ones meet its terms.
 function findings(w: SavedWatch) {
   const watch = { ...asWatch(w), active: 1 };
-  return inSize(results?.offers ?? [], w.size)
+  const found = inSize(results?.offers ?? [], w.size)
     .filter((o) => matches({ ...watch, budget: anyPrice, min_discount: 0 }, o))
     .map((o) => ({ o, good: matches(watch, o) }))
     .sort((a, b) => Number(b.good) - Number(a.good) || a.o.price - b.o.price);
+  return twoPerColorway(found, (f) => f.o);
 }
 const priceLine = (o: Offer) => `${money(o.price, o.currency)}${o.reference_price && discount(o) ? ` <del>${money(o.reference_price, o.currency)}</del>` : ''}`;
 const offerRow = ({ o, good }: { o: Offer; good: boolean }, title: boolean) =>
@@ -133,7 +134,7 @@ function renderWatches() {
         return `<article class="card"><div class="watch-top"><h3>${esc(nameOf(w))}</h3>${tag}</div>
 <p class="soft">${esc(fits[w.fit])} US ${esc(w.size)}${esc(w.width ? widthLabel(w.width) : ', any width')} · ${esc(terms(w))}</p>
 ${best ? `<div class="best">${picture(best.o, 260)}<div><p class="big">${priceLine(best.o)}</p><p class="soft">${best.good ? 'Best deal' : 'Lowest now'}, ${esc(storeName(best.o.source_id))}${sizeUnconfirmed(best.o.source_id) ? ', check your size' : ''}${best.o.colour ? `<br>${esc(colorway(best.o.colour))}` : ''}</p></div></div>
-<details data-id="${esc(w.id)}"${open.has(w.id) ? ' open' : ''}><summary>${found.length === 1 ? 'See the Color in Stock' : `See All ${found.length} in Stock`}</summary>${found.slice(0, 40).map((f) => offerRow(f, several)).join('')}</details>` : `<p class="soft">${!results ? 'No check has finished yet.' : w.created_at > results.checkedAt ? 'Not looked up at every store yet. Tap Check Now, or wait for the next check.' : 'Not in stock in this size at the last check.'}</p>`}
+<details data-id="${esc(w.id)}"${open.has(w.id) ? ' open' : ''}><summary>${found.length === 1 ? 'See the Color in Stock' : `See the ${found.length} Best Prices`}</summary>${found.slice(0, 40).map((f) => offerRow(f, several)).join('')}</details>` : `<p class="soft">${!results ? 'No check has finished yet.' : w.created_at > results.checkedAt ? 'Not looked up at every store yet. Tap Check Now, or wait for the next check.' : 'Not in stock in this size at the last check.'}</p>`}
 <div class="actions"><button data-edit="${esc(w.id)}">Edit</button><button data-pause="${esc(w.id)}">${w.active ? 'Pause' : 'Resume'}</button><button class="danger" data-remove="${esc(w.id)}">Remove</button></div></article>`;
       }).join('')
     : `<div class="empty"><p>Nothing is being watched yet.</p><button data-action="add">Add a Watch</button></div>`;
@@ -153,7 +154,7 @@ function renderDeals() {
     const key = shoeIdentity(o).key;
     cards.has(key) ? cards.get(key)!.push(o) : cards.set(key, [o]);
   }
-  const list = [...cards.values()].map((group) => group.sort((a, b) => a.price - b.price));
+  const list = [...cards.values()].map((group) => twoPerColorway(group.sort((a, b) => a.price - b.price), (o) => o));
   list.sort(([a], [b]) => (sort === 'price' ? a.price - b.price : b.discount - a.discount || a.price - b.price));
   $('#deal-count').textContent = `${list.length} ${list.length === 1 ? 'shoe' : 'shoes'}`;
   $('#deals').innerHTML = list.length

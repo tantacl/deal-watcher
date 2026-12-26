@@ -3,7 +3,7 @@ import { alertIssue } from '../src/alert-issue';
 import { colorway } from '../src/colorway';
 import { sendMail } from '../src/mailer';
 import { groupOffers } from '../src/offer-groups';
-import { asWatch, inSize, watchProblem, type SavedWatch } from '../src/saved';
+import { asWatch, inSize, twoPerColorway, watchProblem, type SavedWatch } from '../src/saved';
 import { planDigests, dispatchDigests } from '../src/outbox';
 import { anyPrice, matches, type Env, type Offer } from '../src/types';
 import { memoryDatabase } from './memory-database';
@@ -60,5 +60,17 @@ describe('alerts as GitHub issues', () => {
   test('a refused issue is reported as a failure', async () => {
     globalThis.fetch = (async () => new Response('{}', { status: 410 })) as unknown as typeof fetch;
     expect(sendMail(env(), { from: 'x', to: ['me'], subject: 's', html: '', text: '' } as Parameters<typeof sendMail>[1], 'k')).rejects.toThrow('410');
+  });
+});
+
+describe('two results per colorway', () => {
+  const offer = (source_id: string, price: number, colour: string, title = 'Asics Superblast 3', product_id = source_id) => ({ source_id, product_id, title, brand: 'ASICS', fit: 'men', colour, price }) as Offer;
+  const kept = (list: Offer[]) => twoPerColorway(list, (o) => o).map((o) => `${o.source_id} ${o.price}`);
+  test('keeps the first two, however each store writes the color and name', () => {
+    expect(kept([offer('a', 1, 'Yellow / Aqua'), offer('b', 2, 'YELLOW - AQUA', "ASICS MEN AND WOMEN'S SUPERBLAST 3"), offer('c', 3, 'Yellow/Aqua'), offer('d', 4, 'Black/Black')])).toEqual(['a 1', 'b 2', 'd 4']);
+  });
+  test('counts each shoe on its own, and never merges listings without a color', () => {
+    expect(kept([offer('a', 1, 'Black'), offer('b', 2, 'Black'), offer('c', 3, 'Black', 'Asics Superblast 2')])).toHaveLength(3);
+    expect(kept([offer('a', 1, ''), offer('b', 2, ''), offer('c', 3, '')])).toHaveLength(3);
   });
 });

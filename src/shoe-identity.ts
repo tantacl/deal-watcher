@@ -13,6 +13,7 @@ export function shoeIdentity(o:Pick<Offer,'title'|'brand'|'fit'|'source_id'|'pro
  const width=text.match(/\b(?:[246]e|extra[ -]?wide|wide|narrow)\b/)?.[0]?.replace(/\W/g,'')??'standard';
  text=text.replace(/\b(?:[246]e|extra[ -]?wide|wide|narrow)\b/g,' ');
  const kidStage=o.fit==='kids'?/\b(infant|toddler|junior|youth)\b/.exec(text)?.[1]??'kids':'';
+ text=text.replace(/\b(?:mens?|womens?) (?:and|&) (?:mens?|womens?)\b/g,' ');
  text=text.replace(/\b(mens?|womens?|ladies|male|female|unisex|kids?|boys?|girls?|children|junior|youth|infant|toddler)\b/g,' ');
  text=text.replace(/\b(?:regular[ -]?fit|lightweight|comfortable|cushioned|road running|running|trainers?|shoes?|footwear)\b/g,' ');
  // A colour is removable only if supplied separately by that retailer.
