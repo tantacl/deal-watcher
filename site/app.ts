@@ -2,6 +2,7 @@
 // GitHub's own interface; there is no other server.
 import { anyPrice, discount, freshCutoff, matches, money, type Offer } from '../src/types';
 import { asWatch, inSize, maxWatches, twoPerColorway, urlFor, watchTitle, watchProblem, type Group, type Results, type SavedWatch, type Settings } from '../src/saved';
+import { bidKey, bidProblem, bidState, bidUrl, maxBids, nextBid, slugTitle, stockxLink, type BidResults, type SavedBid } from '../src/bids';
 import { colorway } from '../src/colorway';
 import { nextCheck, setTimeZone } from '../src/schedule';
 import { shoeIdentity } from '../src/shoe-identity';
@@ -41,6 +42,9 @@ const save = (key: string, value: string | null) => { try { value === null ? loc
 let token = saved(tokenKey) ?? '',
   watches: SavedWatch[] = [],
   settings: Settings = {},
+  bids: SavedBid[] = [],
+  bidResults: BidResults | null = null,
+  editingBid: SavedBid | null = null,
   results: Results | null = null,
   loaded = false,
   shown = 24,
@@ -85,6 +89,10 @@ async function change<T>(name: string, empty: T, message: string, edit: (value: 
   }
   throw new GitHubError('Another device is saving at the same time. Please try again.');
 }
+const readBidResults = async () => {
+  const response = await github('/contents/status.json?ref=bids', {}, true);
+  return response.ok ? ((await response.json()) as BidResults) : null;
+};
 const readResults = async () => {
   const response = await github('/contents/catalogue.json?ref=results', {}, true);
   return response.ok ? ((await response.json()) as Results) : null;
@@ -92,16 +100,19 @@ const readResults = async () => {
 async function load() {
   const access = await github('');
   if (access.status === 404) throw new GitHubError(`The token can’t open ${repo}. Check that you picked that repository when creating it.`, true);
-  const [w, s, r] = await Promise.all([readFile('watches', { watches: [] as SavedWatch[] }), readFile<Settings>('settings', {}), readResults()]);
+  const [w, s, r, b, br] = await Promise.all([readFile('watches', { watches: [] as SavedWatch[] }), readFile<Settings>('settings', {}), readResults(), readFile('bids', { bids: [] as SavedBid[] }), readBidResults()]);
   watches = w.value.watches;
+  bids = b.value.bids;
+  bidResults = br;
   if (!savingFilters) settings = s.value;
   if (r) results = r;
   loaded = true;
   keepCopy();
   render();
+  followLink();
 }
 // Shown while GitHub answers, or when there's no connection.
-const keepCopy = () => save(copyKey, JSON.stringify({ watches, settings }));
+const keepCopy = () => save(copyKey, JSON.stringify({ watches, settings, bids }));
 
 // ---------- Showing things ----------
 const storeName = (id: string) => results?.sources.find((s) => s.id === id)?.name ?? id;
@@ -138,6 +149,25 @@ ${best ? `<div class="best">${picture(best.o, 260)}<div><p class="big">${priceLi
 <div class="actions"><button data-edit="${esc(w.id)}">Edit</button><button data-pause="${esc(w.id)}">${w.active ? 'Pause' : 'Resume'}</button><button class="danger" data-remove="${esc(w.id)}">Remove</button></div></article>`;
       }).join('')
     : `<div class="empty"><p>Nothing is being watched yet.</p><button data-action="add">Add a Watch</button></div>`;
+}
+const usd = (cents: number) => money(cents, 'USD');
+const bidName = (b: SavedBid) => { const s = bidResults?.bids[b.id]; return (s?.of === bidKey(b) && s.title) || slugTitle(b.slug); };
+const stockxReady = () => { const s = results?.sources.find((x) => x.id === 'stockx'); return !!bidResults || (!!s && s.status !== 'planned'); };
+function renderBids() {
+  const quiet = bidResults && Date.now() - Date.parse(bidResults.checkedAt) > 3 * 3600000;
+  $('#bids-note').textContent = !results && !bidResults ? '' : !stockxReady() ? 'Bids are checked every 30 minutes once StockX is connected. You can already add them.' : !bidResults ? 'The first check hasn’t finished yet.' : bidResults.error ? `StockX couldn’t be checked ${ago(bidResults.checkedAt)}. It’s tried again every 30 minutes.` : `Checked ${ago(bidResults.checkedAt)}${quiet ? '. The latest check is late: see Recent Checks in Settings.' : ', about every 30 minutes.'}`;
+  $('#bids').innerHTML = bids.length
+    ? bids.map((b) => {
+        const s = bidResults?.bids[b.id], state = bidState(b, s), high = s?.high ?? 0, raise = usd(nextBid(high));
+        const [label, tone] = { waiting: ['Not checked yet', ''], problem: ['Needs a look', 'warn'], outbid: ['Outbid', 'warn'], top: ['Highest bid', 'good'], lower: ['Check on StockX', 'warn'] }[state];
+        const why = state === 'problem' ? s!.problem! : state === 'lower' ? `StockX’s highest bid is ${high ? `only ${usd(high)}` : 'empty'}. Yours may have ended or been accepted, or it doesn’t show yet.` : '';
+        return `<article class="card"><div class="watch-top"><h3>${esc(bidName(b))}</h3><span class="tag ${tone}">${label}</span></div>
+<p class="soft">${esc(fits[b.fit])} US ${esc(b.size)}</p>
+<dl class="amounts"><div><dt>Your bid</dt><dd>${usd(b.amount)}</dd></div>${state === 'outbid' || state === 'top' ? `<div><dt>Highest bid</dt><dd>${usd(high)}</dd></div>` : ''}</dl>${why ? `<p class="soft">${esc(why)}</p>` : ''}
+${state === 'outbid' ? `<div class="actions"><a class="button primary" href="${href(bidUrl(b))}" target="_blank" rel="noopener noreferrer">Bid ${raise} on StockX</a><button data-raise="${esc(b.id)}">I Raised My Bid</button></div>` : ''}
+<div class="actions"><button data-edit-bid="${esc(b.id)}">Edit</button>${state === 'outbid' ? '' : `<a class="button" href="${href(bidUrl(b))}" target="_blank" rel="noopener noreferrer">View</a>`}<button class="danger" data-remove-bid="${esc(b.id)}">Remove</button></div></article>`;
+      }).join('')
+    : '<div class="empty"><p>No bids yet.</p><button data-action="add-bid">Add a Bid</button></div>';
 }
 const filterIds = ['search', 'fit', 'size', 'store', 'brand', 'type', 'sort'] as const;
 const startWith = { search: '', fit: 'men', size: '11', store: 'any', brand: 'any', type: 'daily', sort: 'discount' };
@@ -204,10 +234,10 @@ function fillLists() {
     if (el instanceof HTMLSelectElement && el.selectedIndex < 0) el.selectedIndex = 0;
   }
 }
-function render() { fillLists(); openUsedFilters(); renderStatus(); renderWatches(); renderDeals(); renderStores(); }
+function render() { fillLists(); openUsedFilters(); renderStatus(); renderWatches(); renderDeals(); renderBids(); renderStores(); }
 function show(tab: string) {
   for (const b of $$('#nav button')) b.dataset.tab === tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
-  for (const name of ['watches', 'deals', 'stores', 'settings']) $(`#tab-${name}`).hidden = name !== tab;
+  for (const name of ['watches', 'deals', 'bids', 'stores', 'settings']) $(`#tab-${name}`).hidden = name !== tab;
   scrollTo(0, 0);
 }
 let toastTimer = 0;
@@ -230,6 +260,54 @@ async function changeWatches(message: string, edit: (list: SavedWatch[]) => Save
   keepCopy();
   renderWatches();
 }
+async function changeBids(message: string, edit: (list: SavedBid[]) => SavedBid[]) {
+  bids = (await change('bids', { bids: [] as SavedBid[] }, message, (v) => ({ bids: edit(v.bids) }))).bids;
+  keepCopy();
+  renderBids();
+}
+const bidForm = $<HTMLFormElement>('#bid-form');
+const bidInput = (name: string) => bidForm.elements.namedItem(name) as HTMLInputElement | HTMLSelectElement;
+function openBid(b: SavedBid | null, amount = b?.amount) {
+  editingBid = b;
+  $('#bid-title').textContent = !b ? 'Add a bid' : amount === b.amount ? 'Edit the bid' : 'Save your new bid';
+  $('#bid-error').textContent = '';
+  bidInput('link').value = b ? `https://stockx.com/${b.slug}` : '';
+  bidInput('fit').value = b?.fit ?? 'men';
+  bidInput('size').value = b?.size ?? '11';
+  bidInput('amount').value = amount ? String(amount / 100) : '';
+  $<HTMLDialogElement>('#bid-dialog').showModal();
+  if (b) bidInput('amount').focus();
+}
+const raiseBid = (b: SavedBid) => openBid(b, Math.max(b.amount, nextBid(bidResults?.bids[b.id]?.high ?? 0)));
+// The size comes along when the link was copied with one selected.
+bidInput('link').addEventListener('input', () => { const size = stockxLink(bidInput('link').value)?.size; if (size) bidInput('size').value = size; });
+bidForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const button = bidForm.querySelector<HTMLButtonElement>('[type=submit]')!, isNew = !editingBid,
+    b: SavedBid = { id: editingBid?.id ?? crypto.randomUUID(), slug: stockxLink(bidInput('link').value)?.slug ?? '', fit: bidInput('fit').value, size: bidInput('size').value, amount: Math.round(Number(bidInput('amount').value) * 100), changed_at: new Date().toISOString() };
+  const problem = bidProblem(b) ?? (bids.some((x) => x.id !== b.id && bidKey(x) === bidKey(b)) ? 'This shoe and size is already on your list. Edit that bid instead.' : isNew && bids.length >= maxBids ? `You can keep up to ${maxBids} bids. Remove one first.` : null);
+  $('#bid-error').textContent = problem ?? '';
+  if (problem) return;
+  button.disabled = true;
+  try {
+    await changeBids(isNew ? 'Add a bid' : 'Change a bid', (list) => (list.some((x) => x.id === b.id) ? list.map((x) => (x.id === b.id ? b : x)) : [...list, b]));
+    $<HTMLDialogElement>('#bid-dialog').close();
+    show('bids');
+    toast(stockxReady() ? 'Saved. It’s compared with the highest bid in a minute or two.' : 'Saved. Checks start once StockX is connected.');
+  } catch (e) { $('#bid-error').textContent = (e as Error).message; if ((e as GitHubError).auth) failed(e); }
+  finally { button.disabled = false; }
+});
+// "I Raised My Bid" in an email opens the page with the new amount filled in.
+function followLink() {
+  const raise = location.hash.match(/^#raise=([\w-]{1,64})$/)?.[1];
+  if (!raise || !loaded) return;
+  history.replaceState(null, '', location.pathname);
+  for (const d of $$<HTMLDialogElement>('dialog[open]')) d.close();
+  show('bids');
+  const b = bids.find((x) => x.id === raise);
+  b ? raiseBid(b) : toast('That bid is no longer on your list.');
+}
+addEventListener('hashchange', followLink);
 let savingFilters = 0;
 function filtersChanged() {
   shown = 24;
@@ -319,12 +397,16 @@ function confirmFirst(text: string, yes: string, act: () => Promise<void> | void
 document.addEventListener('click', async (event) => {
   const b = (event.target as HTMLElement).closest('button');
   if (!b) return;
-  const { tab, action, edit, pause, remove, watchOffer } = b.dataset;
+  const { tab, action, edit, pause, remove, watchOffer, raise, editBid, removeBid } = b.dataset;
   if (tab) show(tab);
   if (action === 'add') openForm({}, null);
+  if (action === 'add-bid') openBid(null);
   if (action === 'close') b.closest('dialog')!.close();
   if (action === 'clear') { for (const id of filterIds) if (id !== 'sort') field(id).value = startWith[id]; filtersChanged(); }
   if (action === 'disconnect') confirmFirst('Disconnect this device? Your watches stay saved on GitHub.', 'Disconnect', () => { save(tokenKey, null); save(copyKey, null); location.reload(); });
+  if (raise) { const x = bids.find((y) => y.id === raise); if (x) raiseBid(x); }
+  if (editBid) { const x = bids.find((y) => y.id === editBid); if (x) openBid(x); }
+  if (removeBid) { const x = bids.find((y) => y.id === removeBid); if (x) confirmFirst(`Stop tracking your bid on ${bidName(x)}? The bid itself stays on StockX.`, 'Remove', () => changeBids('Remove a bid', (list) => list.filter((y) => y.id !== removeBid))); }
   if (edit) { const w = watches.find((x) => x.id === edit); if (w) openForm(w, w); }
   if (watchOffer) {
     const o = results!.offers.find((x) => x.id === watchOffer)!, title = shoeTitle(o), size = field('size').value;
@@ -355,7 +437,7 @@ for (const [id, path] of [['#issues-link', 'issues?q=is%3Aissue'], ['#runs-link'
 $('#repo-name').textContent = $('#connected-repo').textContent = repo;
 const sizeOptions = Array.from({ length: 36 }, (_, i) => String((i + 1) / 2)).map((s) => `<option value="${s}">${s}</option>`).join('');
 field('size').innerHTML += sizeOptions;
-input('size').innerHTML = sizeOptions;
+input('size').innerHTML = bidInput('size').innerHTML = sizeOptions;
 // Pick up changes made on another device whenever the page comes back into view.
 let lastLoad = Date.now();
 document.addEventListener('visibilitychange', () => {
@@ -363,9 +445,9 @@ document.addEventListener('visibilitychange', () => {
   lastLoad = Date.now();
   load().catch(failed);
 });
-setInterval(() => { if (!document.hidden && loaded) renderStatus(); }, 60000);
+setInterval(() => { if (!document.hidden && loaded) { renderStatus(); renderBids(); } }, 60000);
 if (token) {
-  try { ({ watches, settings } = { watches, settings, ...JSON.parse(saved(copyKey) ?? '{}') }); } catch {}
+  try { ({ watches, settings, bids } = { watches, settings, bids, ...JSON.parse(saved(copyKey) ?? '{}') }); } catch {}
   connected(true);
   render();
   load().catch((e) => { failed(e); if (!loaded) $('#status').textContent = (e as Error).message; });

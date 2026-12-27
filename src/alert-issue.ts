@@ -8,8 +8,8 @@ import { widthLabel } from './us-sizes';
 import { repeatAfterDays } from './recommendations';
 // An alert as a GitHub issue. GitHub emails it, and its phone app can show it.
 // Shop text is data: it must not turn into formatting, links or mentions.
-const text = (s: string) => s.replace(/[&<>@#]/g, (c) => `&#${c.charCodeAt(0)};`).replace(/[\\`*_{}[\]()+!|~]/g, '\\$&').replace(/\s+/g, ' ').trim();
-const link = (label: string, url: string) => `[${text(label)}](<${new URL(url).href.replace(/[<>\s]/g, encodeURIComponent)}>)`;
+export const text = (s: string) => s.replace(/[&<>@#]/g, (c) => `&#${c.charCodeAt(0)};`).replace(/[\\`*_{}[\]()+!|~]/g, '\\$&').replace(/\s+/g, ' ').trim();
+export const link = (label: string, url: string) => `[${text(label)}](<${new URL(url).href.replace(/[<>\s]/g, encodeURIComponent)}>)`;
 const shop = (o: Offer) => sources.find((s) => s.id === o.source_id)?.name ?? o.source_id;
 export function alertIssue(offers: Offer[], also: Offer[], appUrl: string, mention: string) {
   const cards = shoeCards(offers).map(({ offer, options }) => {

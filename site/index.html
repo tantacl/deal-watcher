@@ -21,6 +21,7 @@
   <nav aria-label="Main" id="nav" hidden>
     <button data-tab="watches" aria-current="page">Watches</button>
     <button data-tab="deals">Deals</button>
+    <button data-tab="bids">Bids</button>
     <button data-tab="stores">Stores</button>
     <button data-tab="settings">Settings</button>
   </nav>
@@ -63,6 +64,12 @@
       <button id="more" hidden>Show More Deals</button>
       <p class="note">Discounts are measured against each store’s own list price. Prices exclude shipping.</p>
     </section>
+    <section id="tab-bids" hidden>
+      <div class="title"><h1>StockX bids</h1><button class="primary" data-action="add-bid">Add a Bid</button></div>
+      <p class="soft" id="bids-note"></p>
+      <div id="bids" class="grid two"></div>
+      <p class="note">StockX doesn’t let apps see or place your bids, so add each one here after you place it there. If someone matches your bid exactly, the app can’t tell.</p>
+    </section>
     <section id="tab-stores" hidden>
       <div class="title"><h1>Stores</h1></div>
       <div id="stores" class="grid two"></div>
@@ -77,7 +84,7 @@
       </div>
       <div class="card">
         <h2>Checks</h2>
-        <p>Stores are checked on GitHub every day around 8:07 AM and 8:07 PM Eastern. Your PC doesn’t need to be on.</p>
+        <p>Stores are checked on GitHub every day around 8:07 AM and 8:07 PM Eastern. Your PC doesn’t need to be on. Once StockX is connected, your bids there are checked about every 30 minutes.</p>
         <p class="links"><a id="runs-link" target="_blank" rel="noopener noreferrer">See Recent Checks</a><a id="keys-link" target="_blank" rel="noopener noreferrer">Add eBay or StockX Keys</a></p>
       </div>
       <div class="card">
@@ -107,6 +114,19 @@
     <p class="note">Fill in one or both. With both, a deal has to meet both. Every color counts, and prices exclude shipping.</p>
     <p class="error" id="watch-error" role="alert"></p>
     <button class="primary full" type="submit">Save the Watch</button>
+  </form>
+</dialog>
+<dialog id="bid-dialog" aria-labelledby="bid-title">
+  <form id="bid-form" novalidate>
+    <div class="title"><h2 id="bid-title">Add a bid</h2><button type="button" class="close" data-action="close" aria-label="Close">×</button></div>
+    <label class="field">StockX link<input name="link" inputmode="url" maxlength="600" placeholder="https://stockx.com/…" autocomplete="off" autocapitalize="off" spellcheck="false"><small>Open the exact shoe and color on stockx.com and copy its address.</small></label>
+    <div class="pair">
+      <label class="field">Gender<select name="fit"><option value="men">Men’s</option><option value="women">Women’s</option></select></label>
+      <label class="field">US size<select name="size"></select></label>
+    </div>
+    <label class="field">Your bid ($)<input name="amount" type="number" inputmode="numeric" min="1" max="10000" step="1"><small>The amount you bid on StockX, before fees and shipping.</small></label>
+    <p class="error" id="bid-error" role="alert"></p>
+    <button class="primary full" type="submit">Save the Bid</button>
   </form>
 </dialog>
 <dialog id="confirm-dialog" aria-labelledby="confirm-text"><p id="confirm-text"></p><div class="actions"><button data-action="close">Cancel</button><button class="danger" id="confirm-yes"></button></div></dialog>

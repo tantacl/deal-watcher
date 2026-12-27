@@ -133,6 +133,12 @@ async function copyToGitHub<K extends keyof Secrets>(name: K) {
     }
   }
 }
+// The bid check stays off, and uses no GitHub minutes, until StockX is there.
+function startBidChecks() {
+  let ok = false;
+  try { ok = Bun.spawnSync(['gh', 'workflow', 'enable', 'bids.yml', '--repo', dataRepo], { stdout: 'ignore', stderr: 'ignore' }).exitCode === 0; } catch {}
+  console.log(ok ? '\nYour StockX bids are now checked every 30 minutes.' : `\nTo have your bids checked, open https://github.com/${dataRepo}/actions/workflows/bids.yml and select "Enable workflow".`);
+}
 const name = process.argv[2] as keyof Secrets;
 if (!Object.hasOwn(connect, name ?? '')) {
   console.error('Choose one: gmail, resend, ebay or stockx.');
@@ -144,5 +150,6 @@ if (!process.stdin.isTTY) {
 }
 const done = await connect[name]();
 await copyToGitHub(name);
+if (name === 'stockx') startBidChecks();
 console.log(`\n${done}`);
 process.exit(0);

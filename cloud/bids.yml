@@ -1,0 +1,68 @@
+# Lives in the private data repository as .github/workflows/bids.yml.
+# It stays switched off until StockX is connected. ubuntu-slim is GitHub's
+# smallest machine and costs a third of the usual one.
+name: Check StockX bids
+on:
+  schedule:
+    - cron: '22,52 * * * *'
+  push:
+    branches: [main]
+    paths: [data/bids.json]
+  workflow_dispatch:
+permissions:
+  contents: write
+  issues: write
+concurrency:
+  group: bids
+jobs:
+  bids:
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    steps:
+      - name: Get the saved bids
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: saved
+      - name: Get the last status
+        run: |
+          mkdir status
+          if git -C saved fetch --quiet --depth=1 origin bids; then git -C saved archive FETCH_HEAD | tar -x -C status; fi
+      - name: Get the app
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: tantacl/deal-watcher
+          path: app
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version-file: app/package.json
+      - run: bun install --frozen-lockfile --production --ignore-scripts
+        working-directory: app
+      - name: Compare the bids
+        working-directory: app
+        run: bun scripts/bid-check.ts
+        env:
+          BIDS_FILE: ../saved/data/bids.json
+          STATUS_FILE: ../status/status.json
+          GITHUB_TOKEN: ${{ github.token }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          RESEND_TO: ${{ secrets.RESEND_TO }}
+          GMAIL_USER: ${{ secrets.GMAIL_USER }}
+          GMAIL_PASS: ${{ secrets.GMAIL_PASS }}
+          STOCKX_ID: ${{ secrets.STOCKX_ID }}
+          STOCKX_SECRET: ${{ secrets.STOCKX_SECRET }}
+          STOCKX_KEY: ${{ secrets.STOCKX_KEY }}
+          STOCKX_REFRESH: ${{ secrets.STOCKX_REFRESH }}
+      # Like the results, the status branch always holds a single commit.
+      - name: Save the status
+        if: ${{ !cancelled() }}
+        working-directory: status
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          [ -f status.json ] || exit 0
+          rm -rf .git
+          git init --quiet --initial-branch=bids
+          git add status.json
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit --quiet -m "Latest bid check"
+          for try in 1 2 3; do git push --quiet --force "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY.git" bids && exit 0; sleep 3; done; exit 1

@@ -211,7 +211,7 @@ export async function stockxToken(account: NonNullable<Env['STOCKX']>) {
   });
 }
 let nextStockx = 0;
-async function stockx(env: Env, path: string) {
+export async function stockx(env: Env, path: string) {
   const authorization = `Bearer ${await stockxToken(env.STOCKX!)}`;
   // StockX allows one request a second.
   const at = Math.max(Date.now(), nextStockx);
