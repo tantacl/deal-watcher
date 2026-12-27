@@ -155,7 +155,7 @@ const bidName = (b: SavedBid) => { const s = bidResults?.bids[b.id]; return (s?.
 const stockxReady = () => { const s = results?.sources.find((x) => x.id === 'stockx'); return !!bidResults || (!!s && s.status !== 'planned'); };
 function renderBids() {
   const quiet = bidResults && Date.now() - Date.parse(bidResults.checkedAt) > 3 * 3600000;
-  $('#bids-note').textContent = !results && !bidResults ? '' : !stockxReady() ? 'Bids are checked every 30 minutes once StockX is connected. You can already add them.' : !bidResults ? 'The first check hasn’t finished yet.' : bidResults.error ? `StockX couldn’t be checked ${ago(bidResults.checkedAt)}. It’s tried again every 30 minutes.` : `Checked ${ago(bidResults.checkedAt)}${quiet ? '. The latest check is late: see Recent Checks in Settings.' : ', about every 30 minutes.'}`;
+  $('#bids-note').textContent = !results && !bidResults ? '' : !stockxReady() ? 'Bids are checked every hour once StockX is connected. You can already add them.' : !bidResults ? 'The first check hasn’t finished yet.' : bidResults.error ? `StockX couldn’t be checked ${ago(bidResults.checkedAt)}. It’s tried again every hour.` : `Checked ${ago(bidResults.checkedAt)}${quiet ? '. The latest check is late: see Recent Checks in Settings.' : ', about every hour.'}`;
   $('#bids').innerHTML = bids.length
     ? bids.map((b) => {
         const s = bidResults?.bids[b.id], state = bidState(b, s), high = s?.high ?? 0, raise = usd(nextBid(high));

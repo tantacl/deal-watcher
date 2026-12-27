@@ -137,7 +137,7 @@ async function copyToGitHub<K extends keyof Secrets>(name: K) {
 function startBidChecks() {
   let ok = false;
   try { ok = Bun.spawnSync(['gh', 'workflow', 'enable', 'bids.yml', '--repo', dataRepo], { stdout: 'ignore', stderr: 'ignore' }).exitCode === 0; } catch {}
-  console.log(ok ? '\nYour StockX bids are now checked every 30 minutes.' : `\nTo have your bids checked, open https://github.com/${dataRepo}/actions/workflows/bids.yml and select "Enable workflow".`);
+  console.log(ok ? '\nYour StockX bids are now checked every hour.' : `\nTo have your bids checked, open https://github.com/${dataRepo}/actions/workflows/bids.yml and select "Enable workflow".`);
 }
 const name = process.argv[2] as keyof Secrets;
 if (!Object.hasOwn(connect, name ?? '')) {

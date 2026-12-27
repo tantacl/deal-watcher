@@ -14,7 +14,7 @@ Everything runs on GitHub. No PC, server, AI service or paid subscription is inv
 | The page | This repository, published with GitHub Pages |
 | Your watches, filters and latest prices | A private repository, `deal-watcher-data` |
 | The checks | GitHub Actions in the private repository, daily about 8:07 AM and 8:07 PM Eastern |
-| StockX bid checks | GitHub Actions in the private repository, about every 30 minutes once StockX is connected |
+| StockX bid checks | GitHub Actions in the private repository, about every hour once StockX is connected |
 | Alerts | An issue in the private repository, which GitHub emails to you |
 
 Each check reads the stores, compares every color in your size with your watches, confirms the price and stock once more, and then sends the alert. You hear about a shoe again only if its price drops further, or after 30 days.
@@ -49,7 +49,7 @@ Without the PC, add the secrets by hand in the private repository under **Settin
 StockX’s official interface doesn’t let apps see or place bids; it only tells the highest bid for a size. So:
 
 1. Place your bid on StockX, then add it under **Bids** with the shoe’s link, your size and the amount.
-2. About every 30 minutes the highest bid is compared with yours. If yours was beaten, you get an email with both amounts.
+2. About every hour the highest bid is compared with yours. If yours was beaten, you get an email with both amounts.
 3. Select **Bid $… on StockX** in the email, enter the amount there and confirm. Then select **I Raised My Bid**, so the app watches the new amount.
 
 You hear about the same bid again only if the highest bid goes up. A matching bid can’t be told apart from yours.
@@ -58,7 +58,7 @@ This check is switched off until StockX is connected; **Connect StockX** switche
 
 ### GitHub usage
 
-GitHub’s free plan includes $12 of machine time a month for all private repositories together; public ones are free. The bid check runs on GitHub’s smallest machine ($0.002 a minute), about $3 a month at every 30 minutes. To check less often, change the `cron` line in the private repository’s `.github/workflows/bids.yml`, for example to `22 * * * *` for once an hour. See your usage at https://github.com/settings/billing.
+GitHub’s free plan includes $12 of machine time a month for all private repositories together; public ones are free. The bid check runs on GitHub’s smallest machine ($0.002 a minute), about $1.50 a month at once an hour. To check less often, change the `cron` line in the private repository’s `.github/workflows/bids.yml`, for example to `22 */2 * * *` for every two hours. See your usage at https://github.com/settings/billing.
 
 ## If something stops working
 

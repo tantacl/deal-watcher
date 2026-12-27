@@ -4,7 +4,7 @@
 name: Check StockX bids
 on:
   schedule:
-    - cron: '22,52 * * * *'
+    - cron: '22 * * * *'
   push:
     branches: [main]
     paths: [data/bids.json]

@@ -75,7 +75,7 @@ test('a StockX outage keeps what was known and sends nothing', async () => {
   broken = 0;
   expect((await check(results)).results.failures).toBe(0);
   expect(sent).toHaveLength(1);
-  expect([1, 3, 4, 5, 47, 48, 96].filter(worthTelling)).toEqual([4, 48, 96]);
+  expect([1, 2, 3, 23, 24, 48].filter(worthTelling)).toEqual([2, 24, 48]);
 });
 test('an email that could not be sent is tried again', async () => {
   high = '125';

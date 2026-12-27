@@ -74,4 +74,4 @@ export async function checkBids(env: Env, saved: SavedBid[], before: BidResults 
 }
 // A short hiccup isn't worth an email; two hours without an answer is, and then
 // once a day.
-export const worthTelling = (failures: number) => failures === 4 || (failures > 4 && failures % 48 === 0);
+export const worthTelling = (failures: number) => failures === 2 || (failures > 2 && failures % 24 === 0);

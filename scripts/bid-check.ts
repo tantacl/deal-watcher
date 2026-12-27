@@ -1,5 +1,5 @@
 // Looks at the highest StockX bid for every bid saved in the app and emails you
-// when yours was beaten. Runs on GitHub every 30 minutes (see cloud/bids.yml).
+// when yours was beaten. Runs on GitHub every hour (see cloud/bids.yml).
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { checkBids, worthTelling } from '../src/bid-check';
 import type { BidResults, SavedBid } from '../src/bids';
