@@ -17,6 +17,8 @@ export interface Source {
   product_count: number; error: string | null; label: string;
 }
 export interface Results {
+  // Watches added after this were not looked up yet.
+  startedAt?: string;
   checkedAt: string;
   offers: Group[];
   sources: Source[];

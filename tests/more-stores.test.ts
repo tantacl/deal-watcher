@@ -98,7 +98,7 @@ describe('stores read page by page', () => {
   });
   test('Zappos: stock for each size and width', () => {
     const url = 'https://www.zappos.com/p/mens-hoka-clifton-10/product/55', stock = (width: string, onHand: string) => ({ airplaneSizing: { gender: 'mens', ageGroup: 'adult' }, isOutOfStock: onHand === '0', onHand, originalPrice: '$155.00', price: '$$1,124.95'.replace('1,', ''), sizes: { US: '11' }, stockId: `s${width}`, width });
-    const html = ld({ '@type': 'Product', name: 'Clifton 10', brand: { name: 'Hoka' }, category: 'sneakers', offers: { priceCurrency: 'USD' } }) + pushed(`{"allColorVariants":${JSON.stringify({ 3: { colorName: 'Black/White', allStockItems: [stock('D', '2'), stock('2E', '0')] } })},"availableColors":[{"colorId":"3","imageUrl":"https://m.media-amazon.com/a.jpg"}]}`);
+    const html = ld({ '@type': 'Product', name: 'Clifton 10', brand: { name: 'Hoka' }, category: 'sneakers', offers: { priceCurrency: 'USD' } }) + pushed(`{"allColorVariants":${JSON.stringify({ 3: { colorName: 'Black/White', allStockItems: [stock('D - Medium', '2'), stock('EE - Wide', '0')] } })},"availableColors":[{"colorId":"3","imageUrl":"https://m.media-amazon.com/a.jpg"}]}`);
     expect(toOffers(store('zappos'), url, chains.zappos.read(html, url), now)).toMatchObject([{ width: 'standard', price: 12495, reference_price: 15500, available: 1, brand: 'HOKA', url: 'https://www.zappos.com/product/55/color/3' }, { width: 'wide', available: 0 }]);
   });
   test('Hibbett and Journeys: sizes that are gone are marked gone', () => {
@@ -110,11 +110,12 @@ describe('stores read page by page', () => {
   });
   test('opens only watched shoes, reads compressed site maps and checks again before an alert', async () => {
     const opened: string[] = [], zap = 'https://www.zappos.com', map = (urls: string[]) => `<urlset>${urls.map((u) => `<url><loc>${u}</loc></url>`).join('')}</urlset>`;
-    const shoePage = ld({ '@type': 'Product', name: 'Superblast 3', brand: { name: 'ASICS' }, category: 'sneakers', offers: { priceCurrency: 'USD' } }) + pushed(`{"allColorVariants":${JSON.stringify({ 1: { colorName: 'Black', allStockItems: [{ airplaneSizing: { gender: 'mens', ageGroup: 'adult' }, isOutOfStock: false, onHand: '4', originalPrice: '$200.00', price: '$150.00', sizes: { US: '11' }, stockId: '9', width: 'D' }] } })},"availableColors":[]}`);
+    let width = 'D - Medium', answer = 200;
+    const shoePage = () => ld({ '@type': 'Product', name: 'Superblast 3', brand: { name: 'ASICS' }, category: 'sneakers', offers: { priceCurrency: 'USD' } }) + pushed(`{"allColorVariants":${JSON.stringify({ 1: { colorName: 'Black', allStockItems: [{ airplaneSizing: { gender: 'mens', ageGroup: 'adult' }, isOutOfStock: false, onHand: '4', originalPrice: '$200.00', price: '$150.00', sizes: { US: '11' }, stockId: '9', width }] } })},"availableColors":[]}`);
     const mock = spyOn(Bun, 'spawn').mockImplementation(((args: string[]) => {
       const url = args.at(-1)!; opened.push(url.replace(zap, ''));
-      const body = url.endsWith('/robots.txt') ? 'User-agent: *\nDisallow: /cart$' : url.endsWith('product_index.xml') ? map([`${zap}/sitemap/product/pdp-sitemap-1-1.xml.gz`, 'https://evil.example/sitemap/product/pdp-sitemap-2-1.xml.gz']) : url.endsWith('.gz') ? gzipSync(map([`${zap}/p/mens-asics-superblast-3/product/1`, `${zap}/p/mens-asics-gel-kayano-32/product/2`, `${zap}/p/womens-asics-superblast-3/product/3`])) : shoePage;
-      return { exited: Promise.resolve(0), stdout: new Response(Buffer.concat([Buffer.from('HTTP/1.1 200 OK\r\n\r\n'), Buffer.from(body), Buffer.from('\n200')])).body, stderr: new Response('').body };
+      const body = url.endsWith('/robots.txt') ? 'User-agent: *\nDisallow: /cart$' : url.endsWith('product_index.xml') ? map([`${zap}/sitemap/product/pdp-sitemap-1-1.xml.gz`, 'https://evil.example/sitemap/product/pdp-sitemap-2-1.xml.gz']) : url.endsWith('.gz') ? gzipSync(map([`${zap}/p/mens-asics-superblast-3/product/1`, `${zap}/p/mens-asics-gel-kayano-32/product/2`, `${zap}/p/womens-asics-superblast-3/product/3`])) : shoePage(), status = url.includes('/p/') ? answer : 200;
+      return { exited: Promise.resolve(0), stdout: new Response(Buffer.concat([Buffer.from(`HTTP/1.1 ${status} OK\r\n\r\n`), Buffer.from(body), Buffer.from(`\n${status}`)])).body, stderr: new Response('').body };
     }) as unknown as typeof Bun.spawn), sleep = spyOn(Bun, 'sleep').mockResolvedValue(undefined);
     try {
       const nothing: Offer[] = (await collectPages(store('zappos'), [], now)).offers;
@@ -125,6 +126,14 @@ describe('stores read page by page', () => {
       const [again] = await verifyPage(offers[0], store('zappos'), offers[0].checked_at);
       expect(again).toEqual(offers[0]);
       await expect(verifyPage({ ...offers[0], product_id: '/cart' }, store('zappos'), now)).rejects.toThrow('allowlist');
+      // A shoe that is there but can't be understood, or a page that fails, is
+      // reported; a shoe that is gone is not.
+      width = 'mystery';
+      await expect(collectPages(store('zappos'), [watch], now)).rejects.toThrow('couldn’t be read');
+      width = 'D - Medium'; answer = 500;
+      await expect(collectPages(store('zappos'), [watch], now)).rejects.toThrow('couldn’t be read');
+      answer = 404;
+      expect((await collectPages(store('zappos'), [watch], now)).offers).toEqual([]);
     } finally { mock.mockRestore(); sleep.mockRestore(); }
   });
 });

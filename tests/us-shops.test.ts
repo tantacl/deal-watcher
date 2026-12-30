@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, spyOn, test } from 'bun:test';
 import { Database } from 'bun:sqlite';
 import { usSize, usWidth } from '../src/us-sizes';
-import { normalizeUs, collectUs } from '../src/us-shops';
+import { brandName, normalizeUs, collectUs } from '../src/us-shops';
 import { shopsFor, sources, type Product } from '../src/sources';
 import { browsed, feedStores, pageStores } from '../src/store-list';
 import { warehouseUsListing, warehouseUsOffers } from '../src/warehouse-us';
@@ -40,6 +40,12 @@ describe('US sizes', () => {
     expect([usWidth('2E', 'men'), usWidth('2E', 'women')]).toEqual(['wide', 'xwide']);
     expect([usWidth('B', 'men'), usWidth('B', 'women')]).toEqual(['narrow', 'standard']);
     expect([usWidth('Regular', 'men'), usWidth('Wide', 'women'), usWidth('??', 'men')]).toEqual(['standard', 'wide', null]);
+    // Zappos writes the letter and the word; the word settles it.
+    expect(['D - Medium', 'EE - Wide', '4E - Extra Wide', 'Wide (2E)', '2A - Narrow'].map((w) => usWidth(w, 'men'))).toEqual(['standard', 'wide', 'xwide', 'wide', 'narrow']);
+    expect([usWidth('B - Medium', 'women'), usWidth('D - Wide', 'women'), usWidth('X-Wide', 'women'), usWidth('Z - Other', 'men')]).toEqual(['standard', 'wide', 'xwide', null]);
+  });
+  test('a trademark sign doesn’t make a second brand', () => {
+    expect([brandName('ASICS®'), brandName('Under Armour™'), brandName(' Hoka One One® ')]).toEqual(['ASICS', 'UNDER ARMOUR', 'HOKA']);
   });
 });
 

@@ -23,6 +23,8 @@ const watchesFile = resolve(need('WATCHES_FILE')),
   results = resolve(need('RESULTS_DIR')),
   stateFile = join(results, 'state.sqlite'),
   resultsFile = join(results, 'catalogue.json');
+// The saved watches were copied shortly before this script started.
+const startedAt = new Date(Date.now() - 60000).toISOString();
 mkdirSync(results, { recursive: true });
 const previous: Results | null = existsSync(resultsFile) ? JSON.parse(readFileSync(resultsFile, 'utf8')) : null;
 const asked = join(dirname(watchesFile), 'check-now.json'),
@@ -147,6 +149,7 @@ async function writeResults(sources: Awaited<ReturnType<typeof readPublicCatalog
     Object.assign(s, { status: 'cached', last_success: old?.last_success ?? null, product_count: old?.product_count ?? 0 });
   }
   const out: Results = {
+    startedAt,
     checkedAt: new Date().toISOString(),
     offers,
     sources: sources.map(({ id, name, url, adapter, status, last_success, last_attempt, product_count, error, label }) => ({ id, name, url, adapter, status, last_success, last_attempt, product_count, error, label })),

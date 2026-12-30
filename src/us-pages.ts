@@ -260,7 +260,7 @@ export const settledPages = new Set<string>();
 export async function collectPages(source: Shop, watches: Watch[], now: string) {
   const chain = chains[source.id], stop = Date.now() + timeLimit, models = watches.filter((w) => w.kind === 'model' && w.active);
   const result = new Map<string, Offer>();
-  let seen = 0, held = 0, rejected = 0;
+  let seen = 0, held = 0, rejected = 0, unread = 0, missed = 0;
   // Nothing watched means nothing to look up at the stores that aren't browsed.
   if (!models.length && !browsed(source.id)) return { offers: [] as Offer[], complete: true, rejected, seen, held };
   try {
@@ -285,13 +285,15 @@ export async function collectPages(source: Shop, watches: Watch[], now: string) 
       let html: string;
       try { html = await retailerPage(url); } catch (error) {
         // A shoe that is gone, or one slow page, doesn't hide the rest.
-        if (error instanceof RetailerRequestError && !error.message.includes('paused:') && (seen || error.message.startsWith('Retailer HTTP'))) { if (/HTTP (3\d\d|404|410)/.test(error.message)) settledPages.add(`${source.id}:${new URL(url).pathname}`); held++; continue; }
+        if (error instanceof RetailerRequestError && !error.message.includes('paused:') && (seen || error.message.startsWith('Retailer HTTP'))) { if (/HTTP (3\d\d|404|410)/.test(error.message)) { settledPages.add(`${source.id}:${new URL(url).pathname}`); held++; } else missed++; continue; }
         if (result.size && error instanceof RetailerRequestError) break;
         throw error;
       }
       seen++;
       try {
-        const offers = toOffers(source, url, chain.read(html, url), now);
+        const rows = chain.read(html, url), offers = toOffers(source, url, rows, now);
+        // Sizes were listed, but none made sense: the store changed how it writes them.
+        if (rows.length && !offers.length) { unread++; continue; }
         settledPages.add(`${source.id}:${new URL(url).pathname}`);
         if (!offers.length) held++;
         for (const o of offers) result.set(o.id, o);
@@ -301,8 +303,10 @@ export async function collectPages(source: Shop, watches: Watch[], now: string) 
     if (error instanceof RetailerRequestError) throw new StoreUnavailableError(error.message);
     throw error;
   }
+  // Nothing usable from a store that has the shoe is a failure, not "none in stock".
+  if (!result.size && rejected + unread + missed) throw new Error(`Shoe pages couldn’t be read: ${rejected + unread + missed}`);
   if (rejected > Math.max(1, seen * 0.3)) throw new Error(`${rejected} of ${seen} shoe pages couldn’t be read; snapshot quarantined`);
-  return { offers: [...result.values()], complete: true, rejected, seen, held };
+  return { offers: [...result.values()], complete: true, rejected: rejected + unread, seen, held: held + missed };
 }
 // Fresh price and stock for one shoe, just before an alert goes out.
 export async function verifyPage(offer: Offer, source: Shop, now: string) {

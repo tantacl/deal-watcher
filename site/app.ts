@@ -4,7 +4,7 @@ import { anyPrice, discount, freshCutoff, matches, money, type Offer } from '../
 import { asWatch, inSize, maxWatches, twoPerColorway, urlFor, watchTitle, watchProblem, type Group, type Results, type SavedWatch, type Settings } from '../src/saved';
 import { bidKey, bidProblem, bidState, bidUrl, maxBids, nextBid, slugTitle, stockxLink, type BidResults, type SavedBid } from '../src/bids';
 import { colorway } from '../src/colorway';
-import { nextCheck, setTimeZone } from '../src/schedule';
+import { expectedCheck, setTimeZone } from '../src/schedule';
 import { shoeIdentity } from '../src/shoe-identity';
 import { browsed, sizeUnconfirmed } from '../src/store-list';
 import { widthLabel } from '../src/us-sizes';
@@ -47,6 +47,7 @@ let token = saved(tokenKey) ?? '',
   editingBid: SavedBid | null = null,
   results: Results | null = null,
   loaded = false,
+  loadProblem = '',
   shown = 24,
   editing: SavedWatch | null = null,
   waitingSince = 0;
@@ -107,6 +108,7 @@ async function load() {
   if (!savingFilters) settings = s.value;
   if (r) results = r;
   loaded = true;
+  loadProblem = '';
   keepCopy();
   render();
   followLink();
@@ -115,6 +117,11 @@ async function load() {
 const keepCopy = () => save(copyKey, JSON.stringify({ watches, settings, bids }));
 
 // ---------- Showing things ----------
+// Why there are no prices to show, when that isn't about the shoe.
+const noPrices = () => !results ? (loaded ? 'No check has finished yet.' : loadProblem ? 'Prices couldn’t be loaded.' : 'Loading prices…') : results.checkedAt < freshCutoff() ? 'The last prices are more than a day old, so they aren’t shown.' : '';
+const checkWait = () => (results ? Math.max(0, Math.ceil(15 - (Date.now() - Date.parse(results.checkedAt)) / 60000)) : 0);
+const inMinutes = (n: number) => `${n} ${n === 1 ? 'minute' : 'minutes'}`;
+const whenLookedUp = () => `Not looked up at every store yet. ${waitingSince ? 'The next check looks for it.' : checkWait() ? `You can tap Check Now in ${inMinutes(checkWait())}, or wait for the next check.` : 'Tap Check Now, or wait for the next check.'}`;
 const storeName = (id: string) => results?.sources.find((s) => s.id === id)?.name ?? id;
 function ago(time: string) {
   const minutes = Math.max(0, Math.round((Date.now() - Date.parse(time)) / 60000));
@@ -136,6 +143,7 @@ function findings(w: SavedWatch) {
 const priceLine = (o: Offer) => `${money(o.price, o.currency)}${o.reference_price && discount(o) ? ` <del>${money(o.reference_price, o.currency)}</del>` : ''}`;
 const offerRow = ({ o, good }: { o: Offer; good: boolean }, title: boolean) =>
   `<a class="offer" href="${href(o.url)}" target="_blank" rel="noopener noreferrer">${picture(o, 180)}<span>${title || !o.colour ? esc(shoeTitle(o)) : esc(colorway(o.colour)).replaceAll('/', '/<wbr>')}<small>${esc(storeName(o.source_id))}${title && o.colour ? ` · ${esc(colorway(o.colour))}` : ''}${good ? ' · meets your price' : ''}${sizeUnconfirmed(o.source_id) ? ' · check your size' : ''}</small></span><b>${money(o.price, o.currency)}</b></a>`;
+const mostRows = 40;
 function renderWatches() {
   const open = new Set($$('#watches details[open]').map((d) => d.dataset.id));
   $('#watches').innerHTML = watches.length
@@ -145,7 +153,7 @@ function renderWatches() {
         return `<article class="card"><div class="watch-top"><h3>${esc(nameOf(w))}</h3>${tag}</div>
 <p class="soft">${esc(fits[w.fit])} US ${esc(w.size)}${esc(w.width ? widthLabel(w.width) : ', any width')} · ${esc(terms(w))}</p>
 ${best ? `<div class="best">${picture(best.o, 260)}<div><p class="big">${priceLine(best.o)}</p><p class="soft">${best.good ? 'Best deal' : 'Lowest now'}, ${esc(storeName(best.o.source_id))}${sizeUnconfirmed(best.o.source_id) ? ', check your size' : ''}${best.o.colour ? `<br>${esc(colorway(best.o.colour))}` : ''}</p></div></div>
-<details data-id="${esc(w.id)}"${open.has(w.id) ? ' open' : ''}><summary>${found.length === 1 ? 'See the Color in Stock' : `See the ${found.length} Best Prices`}</summary>${found.slice(0, 40).map((f) => offerRow(f, several)).join('')}</details>` : `<p class="soft">${!results ? 'No check has finished yet.' : w.created_at > results.checkedAt ? 'Not looked up at every store yet. Tap Check Now, or wait for the next check.' : 'Not in stock in this size at the last check.'}</p>`}
+<details data-id="${esc(w.id)}"${open.has(w.id) ? ' open' : ''}><summary>${found.length === 1 ? 'See the Color in Stock' : `See the ${Math.min(found.length, mostRows)} Best Prices`}</summary>${found.slice(0, mostRows).map((f) => offerRow(f, several)).join('')}</details>` : results && w.created_at > (results.startedAt ?? results.checkedAt) ? `<p class="soft" data-waiting>${whenLookedUp()}</p>` : `<p class="soft">${noPrices() || 'Not in stock in this size at the last check.'}</p>`}
 <div class="actions"><button data-edit="${esc(w.id)}">Edit</button><button data-pause="${esc(w.id)}">${w.active ? 'Pause' : 'Resume'}</button><button class="danger" data-remove="${esc(w.id)}">Remove</button></div></article>`;
       }).join('')
     : `<div class="empty"><p>Nothing is being watched yet.</p><button data-action="add">Add a Watch</button></div>`;
@@ -159,7 +167,7 @@ function renderBids() {
   $('#bids').innerHTML = bids.length
     ? bids.map((b) => {
         const s = bidResults?.bids[b.id], state = bidState(b, s), high = s?.high ?? 0, raise = usd(nextBid(high));
-        const [label, tone] = { waiting: ['Not checked yet', ''], problem: ['Needs a look', 'warn'], outbid: ['Outbid', 'warn'], top: ['Highest bid', 'good'], lower: ['Check on StockX', 'warn'] }[state];
+        const [label, tone] = { waiting: [loaded ? 'Not checked yet' : loadProblem ? 'Not loaded' : 'Loading…', ''], problem: ['Needs a look', 'warn'], outbid: ['Outbid', 'warn'], top: ['Highest bid', 'good'], lower: ['Check on StockX', 'warn'] }[state];
         const why = state === 'problem' ? s!.problem! : state === 'lower' ? `StockX’s highest bid is ${high ? `only ${usd(high)}` : 'empty'}. Yours may have ended or been accepted, or it doesn’t show yet.` : '';
         return `<article class="card"><div class="watch-top"><h3>${esc(bidName(b))}</h3><span class="tag ${tone}">${label}</span></div>
 <p class="soft">${esc(fits[b.fit])} US ${esc(b.size)}</p>
@@ -186,14 +194,14 @@ function renderDeals() {
   }
   const list = [...cards.values()].map((group) => twoPerColorway(group.sort((a, b) => a.price - b.price), (o) => o));
   list.sort(([a], [b]) => (sort === 'price' ? a.price - b.price : b.discount - a.discount || a.price - b.price));
-  $('#deal-count').textContent = `${list.length} ${list.length === 1 ? 'shoe' : 'shoes'}`;
+  $('#deal-count').textContent = !results ? '' : `${list.length} ${list.length === 1 ? 'shoe' : 'shoes'}`;
   $('#deals').innerHTML = list.length
     ? list.slice(0, shown).map(([o, ...others]) => {
         const link = (g: Group) => (size !== 'any' ? urlFor(g, size) : g.url);
         const sizes = size !== 'any' ? `US ${size}` : `US ${o.sizes.slice(0, 7).join(', ')}${o.sizes.length > 7 ? ` and ${o.sizes.length - 7} more` : ''}`;
         return `<article class="card deal">${picture(o, 720, `<span class="tag">${o.discount}% off</span>`)}<div class="deal-body"><h3>${esc(shoeTitle(o))}</h3><p class="soft">${esc(fits[o.fit])} · ${esc(sizes)}${esc(widthLabel(o.width))}</p><p class="big">${priceLine(o)}</p><p class="soft">${esc(storeName(o.source_id))}${o.colour ? ` · ${esc(colorway(o.colour))}` : ''}</p>${sizeUnconfirmed(o.source_id) ? `<p class="soft">${esc(storeName(o.source_id))} doesn’t say which sizes are left.</p>` : ''}${others.length ? `<details><summary>${others.length} More ${others.length === 1 ? 'Price' : 'Prices'}</summary>${others.slice(0, 20).map((g) => offerRow({ o: { ...g, url: link(g) }, good: false }, false)).join('')}</details>` : ''}<div class="actions"><button data-watch-offer="${esc(o.id)}">Watch</button><a class="button primary" href="${href(link(o))}" target="_blank" rel="noopener noreferrer">Shop</a></div></div></article>`;
       }).join('')
-    : `<div class="empty"><p>${results ? 'No deals match these filters.' : 'No check has finished yet.'}</p>${results ? '<button data-action="clear">Clear the Filters</button>' : ''}</div>`;
+    : `<div class="empty"><p>${noPrices() || 'No deals match these filters.'}</p>${noPrices() ? '' : '<button data-action="clear">Clear the Filters</button>'}</div>`;
   $('#more').hidden = list.length <= shown;
 }
 function renderStores() {
@@ -202,16 +210,18 @@ function renderStores() {
   const trouble = (s: Results['sources'][number]) => Number(!['live', 'partial'].includes(s.status));
   $('#stores').innerHTML = [...(results?.sources ?? [])].sort((a, b) => trouble(b) - trouble(a) || a.name.localeCompare(b.name)).map((s) => {
     const [label, tone] = (s.status !== 'planned' || s.adapter === 'marketplace' ? labels[s.status] : null) ?? ['Not checked yet', ''];
-    const why = s.adapter === 'marketplace' && s.status === 'planned' ? `Waiting for your ${s.name} keys. See Settings.` : s.error?.includes('paused:') ? 'The store asked us to slow down. It’s tried again at a later check.' : s.status === 'error' || s.status === 'cached' ? 'The store didn’t answer properly. It’s tried again at the next check.' : s.id === 'rwus' ? (s.product_count ? 'Its sale section is searched for shoes you watch.' : 'None of your watched shoes is on sale here at your price.') : browsed(s.id) ? `Shoes you watch are looked up at every check, and its other men’s shoes in turn.${sizeUnconfirmed(s.id) ? ' It doesn’t say which sizes are left, so check yours before you buy.' : ''}` : s.id === 'fleetfeet' || s.adapter === 'pages' ? 'Only shoes you watch by name are looked up here.' : s.adapter === 'marketplace' ? 'New, with authentication, at or under your price.' : '';
-    return `<article class="card"><div class="watch-top"><h3>${esc(s.name)}</h3><span class="tag ${tone}">${label}</span></div>${s.last_success ? `<p class="soft">${s.product_count ? `${s.product_count} ${s.product_count === 1 ? 'shoe' : 'shoes'}, checked` : 'Checked'} ${esc(ago(s.last_success))}</p>` : ''}${why ? `<p class="soft">${esc(why)}</p>` : ''}<p class="links"><a href="${href(s.url)}" target="_blank" rel="noopener noreferrer">Visit ${esc(s.name)}</a></p></article>`;
-  }).join('') || '<div class="empty"><p>No check has finished yet.</p></div>';
+    const why = s.adapter === 'marketplace' && s.status === 'planned' ? `Waiting for your ${s.name} keys. See Settings.` : s.error?.includes('paused:') ? 'The store asked us to slow down. It’s tried again at a later check.' : /pages couldn’t be read/.test(s.error ?? '') ? 'Its shoe pages couldn’t be read. They’re tried again at the next check.' : s.status === 'error' || s.status === 'cached' ? 'The store didn’t answer properly. It’s tried again at the next check.' : s.id === 'rwus' ? (s.product_count ? 'Its sale section is searched for shoes you watch.' : 'None of your watched shoes is on sale here at your price.') : browsed(s.id) ? `Shoes you watch are looked up at every check, and its other men’s shoes in turn.${sizeUnconfirmed(s.id) ? ' It doesn’t say which sizes are left, so check yours before you buy.' : ''}` : s.id === 'fleetfeet' || s.adapter === 'pages' ? (s.product_count ? 'Only shoes you watch by name are looked up here.' : 'It doesn’t have any shoe you watch by name right now.') : s.adapter === 'marketplace' ? 'New, with authentication, at or under your price.' : '';
+    return `<article class="card"><div class="watch-top"><h3>${esc(s.name)}</h3><span class="tag ${tone}">${label}</span></div>${s.last_success ? `<p class="soft">${s.product_count ? `${s.product_count} ${s.product_count === 1 ? 'shoe' : 'shoes'}, checked` : s.status === 'error' ? 'Last checked' : 'Checked'} ${esc(ago(s.last_success))}</p>` : ''}${why ? `<p class="soft">${esc(why)}</p>` : ''}<p class="links"><a href="${href(s.url)}" target="_blank" rel="noopener noreferrer">Visit ${esc(s.name)}</a></p></article>`;
+  }).join('') || `<div class="empty"><p>${noPrices()}</p></div>`;
 }
 // Filters changed from the usual ones must not stay hidden behind a closed list.
 const openUsedFilters = () => { if ((['store', 'brand', 'type'] as const).some((id) => field(id).value !== startWith[id])) $<HTMLDetailsElement>('#more-filters').open = true; };
 function renderStatus() {
-  const next = nextCheck(), busy = !!waitingSince;
+  const next = results ? expectedCheck(results.checkedAt) : null, busy = !!waitingSince;
+  const part = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-US', options).format(next!);
   const late = results && Date.now() - Date.parse(results.checkedAt) > 16 * 3600000;
-  $('#status').textContent = busy ? 'Checking every store. This takes about five minutes.' : !results ? (loaded ? 'No check has finished yet.' : 'Loading…') : late ? `Last checked ${ago(results.checkedAt)}. The latest check is late: see Recent Checks in Settings.` : `Checked ${ago(results.checkedAt)}${next ? `. Next: ${new Intl.DateTimeFormat('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(next))}` : ''}`;
+  $('#status').textContent = busy ? 'Checking every store. This takes about five minutes.' : !results ? (loaded ? 'No check has finished yet.' : loadProblem || 'Loading…') : late ? `Last checked ${ago(results.checkedAt)}. The latest check is late: see Recent Checks in Settings.` : `Checked ${ago(results.checkedAt)}${!next ? '' : next.getTime() < Date.now() ? '. The next check should start soon.' : `. Next: ${part({ weekday: 'short' })} around ${part({ hour: 'numeric' })}`}`;
+  for (const line of $$('[data-waiting]')) line.textContent = whenLookedUp();
   $<HTMLButtonElement>('#check-now').disabled = busy || !loaded;
 }
 // Suggestions follow what is typed; there are far too many shoes to list at once.
@@ -252,6 +262,11 @@ function failed(error: unknown) {
   const e = error as GitHubError;
   if (e.auth) { connected(false); $('#connect-error').textContent = e.message; for (const d of $$<HTMLDialogElement>('dialog[open]')) d.close(); }
   else toast(e.message);
+}
+
+function couldNotLoad(error: unknown) {
+  if (!loaded) { loadProblem = (error as Error).message; render(); }
+  failed(error);
 }
 
 // ---------- Changing things ----------
@@ -365,7 +380,7 @@ form.addEventListener('submit', async (event) => {
   finally { button.disabled = false; }
 });
 async function checkNow() {
-  if (results && Date.now() - Date.parse(results.checkedAt) < 15 * 60000) return toast('The stores were checked less than 15 minutes ago. Please wait a little before checking again.');
+  if (checkWait()) return toast(`The stores were checked less than 15 minutes ago. You can check again in ${inMinutes(checkWait())}.`);
   waitingSince = Date.now();
   renderStatus();
   const before = results?.checkedAt;
@@ -441,14 +456,14 @@ input('size').innerHTML = bidInput('size').innerHTML = sizeOptions;
 // Pick up changes made on another device whenever the page comes back into view.
 let lastLoad = Date.now();
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden || !token || !loaded || Date.now() - lastLoad < 20000 || $$('dialog[open]').length) return;
+  if (document.hidden || !token || (!loaded && !loadProblem) || Date.now() - lastLoad < 20000 || $$('dialog[open]').length) return;
   lastLoad = Date.now();
-  load().catch(failed);
+  load().catch(couldNotLoad);
 });
 setInterval(() => { if (!document.hidden && loaded) { renderStatus(); renderBids(); } }, 60000);
 if (token) {
   try { ({ watches, settings, bids } = { watches, settings, bids, ...JSON.parse(saved(copyKey) ?? '{}') }); } catch {}
   connected(true);
   render();
-  load().catch((e) => { failed(e); if (!loaded) $('#status').textContent = (e as Error).message; });
+  load().catch(couldNotLoad);
 } else connected(false);

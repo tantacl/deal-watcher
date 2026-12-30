@@ -33,6 +33,9 @@ export function usSize(raw: string): UsSize | null {
 // Letter widths mean different things by department: D is standard for men and
 // wide for women.
 export function usWidth(raw: string, fit: string): Width | null {
+  // "D - Medium" and "Wide (2E)" name the width twice; the word is the clear one.
+  const parts = raw.split(/\s+-\s+|[()]/).map((s) => s.trim()).filter(Boolean);
+  if (parts.length > 1) return usWidth(parts.reduce((a, b) => (b.length > a.length ? b : a)), fit);
   const text = raw.trim().toLowerCase().replace(/[\s-]+/g, '');
   if (!text || /^(regular|standard|medium|normal|m)$/.test(text)) return 'standard';
   if (/^(narrow|2a|aa|4a|n)$/.test(text)) return 'narrow';

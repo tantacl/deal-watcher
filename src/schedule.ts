@@ -12,6 +12,12 @@ export function scheduleSlot(now=new Date()) {
  if(hour<8){date=new Date(Date.parse(`${date}T12:00:00Z`)-86400000).toISOString().slice(0,10);return `${date}:20`;}
  return `${date}:${hour<20?'08':'20'}`;
 }
+// GitHub starts its scheduled checks 35 minutes to 2 hours after the set time,
+// most often near the top of the next hour.
+export function expectedCheck(last:string,now=new Date()) {
+ const slot=nextCheck(new Date(Math.max(Date.parse(last),now.getTime()-5*3600000)));
+ return slot?new Date(Date.parse(slot)+53*60000):null;
+}
 export function nextCheck(now=new Date()) {
  for(let mins=1;mins<=13*60;mins++){const candidate=new Date(Math.floor(now.getTime()/60000)*60000+mins*60000);const parts=new Intl.DateTimeFormat('en-GB',{timeZone:zone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(candidate);if(parts==='08:07'||parts==='20:07')return candidate.toISOString();}return null;
 }

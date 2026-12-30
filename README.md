@@ -13,7 +13,7 @@ Everything runs on GitHub. No PC, server, AI service or paid subscription is inv
 | --- | --- |
 | The page | This repository, published with GitHub Pages |
 | Your watches, filters and latest prices | A private repository, `deal-watcher-data` |
-| The checks | GitHub Actions in the private repository, daily about 8:07 AM and 8:07 PM Eastern |
+| The checks | GitHub Actions in the private repository, twice a day, set for 8:07 AM and 8:07 PM Eastern (GitHub usually starts them around 9) |
 | StockX bid checks | GitHub Actions in the private repository, about every hour once StockX is connected |
 | Alerts | An issue in the private repository, which GitHub emails to you |
 

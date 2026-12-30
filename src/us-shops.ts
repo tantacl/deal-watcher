@@ -8,7 +8,7 @@ const notShoes = /\b(socks?|insoles?|gaiters?|shoe ?laces|lace pack|shoe trees?|
 const kids = (title: string) =>
   /\b(kids?|youth|junior|boys?|girls?|toddlers?|infants?|crib|(?:grade|pre)[ -]?school)\b/i.test(title.replace(/a few good kids/i, '')) || /\((?:GS|PS|TD)\)|\b(?:GS|TD)\b/.test(title);
 const brandNames: Record<string, string> = { 'HOKA ONE ONE': 'HOKA', 'KSWISS-US': 'K-SWISS', STEVEMADDEN: 'STEVE MADDEN', 'JORDAN BRAND': 'JORDAN', 'AIR JORDAN': 'JORDAN', UNDERARMOUR: 'UNDER ARMOUR', DCSHOECO: 'DC SHOES', DCSHOECOUSA: 'DC SHOES', NEWBALANCE: 'NEW BALANCE', 'ON RUNNING': 'ON', 'ADIDAS ORIGINALS': 'ADIDAS', 'ADIDAS Y-3': 'Y-3', 'NIKE SB': 'NIKE', 'CLARKS ORIGINALS': 'CLARKS', 'DR MARTENS': 'DR. MARTENS', LEVIS: 'LEVI’S', "LEVI'S": 'LEVI’S' };
-export const brandName = (vendor: string) => brandNames[vendor.trim().toUpperCase()] ?? vendor.trim().toUpperCase();
+export const brandName = (vendor: string) => { const name = vendor.replace(/[®™©]/g, '').replace(/\s+/g, ' ').trim().toUpperCase(); return brandNames[name] ?? name; };
 const notColor = /^(?:(?:wo)?m[ae]n[’']?s?|unisex|kids|gs|ps|td|(?:extra )?wide|narrow|[24]?e|d|b)$/i;
 const slug = (s: string) => s.normalize('NFKD').toLowerCase().replace(/[’'™®©\u0300-\u036f]|tm\b/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 // Many shops make each color its own product and name the color in the title.
