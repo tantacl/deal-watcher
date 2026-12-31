@@ -98,7 +98,7 @@ test('links are read however they were copied', () => {
   expect(stockxLink('stockx.com/buy/hoka-skyward-x-2-white')).toEqual({ slug: bid.slug });
   for (const no of ['', 'hoka skyward', 'https://stockx.com/', 'https://stockx.com.evil.test/a-b', 'https://example.com/a-b', 'https://stockx.com/help/articles/a-b']) expect(stockxLink(no)).toBeNull();
   expect(bidProblem(bid)).toBeNull();
-  for (const bad of [{ slug: '' }, { slug: '../x-y' }, { size: '30' }, { fit: 'kids' }, { amount: 12050 }, { amount: NaN }, { amount: 0 }]) expect(bidProblem({ ...bid, ...bad })).not.toBeNull();
+  for (const bad of [{ slug: '' }, { slug: '../x-y' }, { size: '30' }, { fit: 'kids' }, { fit: 'women' }, { amount: 12050 }, { amount: NaN }, { amount: 0 }]) expect(bidProblem({ ...bid, ...bad })).not.toBeNull();
 });
 test('StockX’s text can’t become links or mentions in an alert', () => {
   const m = outbidMessage(bid, '<b>@someone</b> [x](http://evil.test)', 12500, 'https://app.test/', 'me');

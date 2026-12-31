@@ -1,7 +1,7 @@
 <p align="center"><img src="public/icons/icon-192.png" width="96" alt="A maroon pixel octopus in five colorful running shoes"></p>
 <h1 align="center">Shoe Deal Watcher</h1>
 
-Watches US shoe stores and brand sites for specific shoes in specific sizes, and alerts you when one meets your maximum price, your minimum discount, or both.
+Watches US shoe stores and brand sites for specific men’s shoes in specific sizes, and alerts you when one meets your maximum price, your minimum discount, or both.
 
 **Open it:** https://tantacl.github.io/deal-watcher/
 
@@ -18,6 +18,8 @@ Everything runs on GitHub. No PC, server, AI service or paid subscription is inv
 | Alerts | An issue in the private repository, which GitHub emails to you |
 
 Each check reads the stores, compares every color in your size with your watches, confirms the price and stock once more, and then sends the alert. You hear about a shoe again only if its price drops further, or after 30 days.
+
+Only men’s and unisex shoes are read; women’s and kids’ are left out. Each shoe is sorted by its model name into running (everyday, support, racing or trail), basketball, casual, boots or sandals. Cleats, golf, tennis, training, work, hiking and dress shoes have no type of their own and show up under **Any type**. The rules are in `src/shoe-type.ts`.
 
 ## Stores
 

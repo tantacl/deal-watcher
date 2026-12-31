@@ -22,11 +22,12 @@ const need = (name: string) => process.env[name] ?? (console.error(`${name} is m
 const watchesFile = resolve(need('WATCHES_FILE')),
   results = resolve(need('RESULTS_DIR')),
   stateFile = join(results, 'state.sqlite'),
-  resultsFile = join(results, 'catalogue.json');
+  // Compressed: about 1 MB instead of 7 for a phone to download.
+  resultsFile = join(results, 'catalogue.json.gz');
 // The saved watches were copied shortly before this script started.
 const startedAt = new Date(Date.now() - 60000).toISOString();
 mkdirSync(results, { recursive: true });
-const previous: Results | null = existsSync(resultsFile) ? JSON.parse(readFileSync(resultsFile, 'utf8')) : null;
+const previous: Results | null = existsSync(resultsFile) ? JSON.parse(new TextDecoder().decode(Bun.gunzipSync(readFileSync(resultsFile)))) : null;
 const asked = join(dirname(watchesFile), 'check-now.json'),
   testOnly = process.env.ON_REQUEST === 'true' && existsSync(asked) && JSON.parse(readFileSync(asked, 'utf8')).test === true;
 // "Check Now" can't be used to hammer the shops.
@@ -64,6 +65,10 @@ async function forgetLastCheck() {
   sqlite.exec('UPDATE sources SET live_snapshot_id=NULL');
   sqlite.query('DELETE FROM notifications WHERE created_at<?').run(new Date(Date.now() - 90 * 86400000).toISOString());
 }
+// Leaving out women's and kids' shoes makes some stores look like they lost half
+// their shoes, which would hold their prices back. Their counts start over once.
+if (!sqlite.query("SELECT 1 FROM app_state WHERE key='mens-only'").get())
+  sqlite.exec("UPDATE sources SET product_count=0; INSERT INTO app_state(key,value) VALUES('mens-only','1')");
 function loadWatches() {
   const saved = existsSync(watchesFile) ? (JSON.parse(readFileSync(watchesFile, 'utf8')).watches as SavedWatch[]) : [],
     good = saved.filter((w) => {
@@ -154,7 +159,7 @@ async function writeResults(sources: Awaited<ReturnType<typeof readPublicCatalog
     offers,
     sources: sources.map(({ id, name, url, adapter, status, last_success, last_attempt, product_count, error, label }) => ({ id, name, url, adapter, status, last_success, last_attempt, product_count, error, label })),
   };
-  writeFileSync(resultsFile, JSON.stringify(out));
+  writeFileSync(resultsFile, Bun.gzipSync(JSON.stringify(out), { level: 9 }));
   console.log(`Saved ${offers.length} colorways in stock`);
 }
 process.exit(code);

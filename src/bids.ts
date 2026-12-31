@@ -46,8 +46,8 @@ export function stockxLink(text: string): { slug: string; size?: string } | null
 }
 export function bidProblem(b: SavedBid): string | null {
   if (!/^[\w-]{1,64}$/.test(b.id) || typeof b.slug !== 'string' || !/^[a-z0-9]+(-[a-z0-9]+)+$/.test(b.slug) || b.slug.length > 120) return 'Paste the shoe’s link from stockx.com.';
-  if (!['men', 'women'].includes(b.fit)) return 'Choose a gender.';
-  if (!/^\d{1,2}(\.5)?$/.test(b.size) || Number(b.size) < 2 || Number(b.size) > 18) return 'Choose a size.';
+  if (b.fit !== 'men') return 'Only men’s sizes can be tracked.';
+  if (!/^\d{1,2}(\.5)?$/.test(b.size) || Number(b.size) < 4 || Number(b.size) > 18) return 'Choose a size.';
   if (!Number.isInteger(b.amount) || b.amount % 100 || b.amount < 100 || b.amount > 1000000) return 'Enter your bid in whole dollars, up to $10,000.';
   return null;
 }

@@ -45,7 +45,10 @@ export async function scan(env:Env) {
    }
    await env.DB.prepare('UPDATE sources SET last_attempt=? WHERE id=?').bind(now,source.id).run();
    try{
-    const {offers,complete,rejected,held}=await (source.adapter==='marketplace'?collectMarketplace(env,source,now):source.adapter==='pages'?collectPages(source,(await env.DB.prepare("SELECT * FROM watches WHERE active=1 AND size_system='US'").all<Watch>()).results,now):collect(source,now));if(!offers.length&&!['marketplace','pages'].includes(source.adapter))throw new Error('No usable variants; previous snapshot kept');
+    const {offers:found,complete,rejected,held}=await (source.adapter==='marketplace'?collectMarketplace(env,source,now):source.adapter==='pages'?collectPages(source,(await env.DB.prepare("SELECT * FROM watches WHERE active=1 AND size_system='US'").all<Watch>()).results,now):collect(source,now)),
+     // The US version is for men's shoes. Mixed sections and dual sizes bring others along.
+     offers=env.MARKET==='US'?found.filter(o=>o.fit==='men'||o.fit==='unisex'):found;
+    if(!offers.length&&!['marketplace','pages'].includes(source.adapter))throw new Error('No usable variants; previous snapshot kept');
     console.info('Source collected',{source:source.id,...inventorySummary(offers)});
     const count=new Set(offers.map(o=>o.product_id)).size,prior=await env.DB.prepare('SELECT product_count FROM sources WHERE id=?').bind(source.id).first<{product_count:number}>();
     if(complete&&source.adapter!=='pages'&&(prior?.product_count??0)>=50&&count<prior!.product_count*.5)throw new Error('Catalogue shrank by over 50%; snapshot quarantined for review');

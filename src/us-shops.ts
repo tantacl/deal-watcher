@@ -66,21 +66,21 @@ export function normalizeUs(p: Product, source: Source, now: string, collection 
               ? 'women'
               : 'men'
             : section;
-  const type = shoeType(`${p.title} ${p.product_type}`), running = shoeType(p.title, brandName(p.vendor), source.id);
+  const type = shoeType(`${p.title} ${p.product_type}`), byModel = shoeType(p.title, brandName(p.vendor), source.id);
   const category =
     type === 'boots' || type === 'sandals'
       ? type
-      : has(/\btrail\b/i) || /trail/.test(collection) || tagged('trail')
+      : /trail/.test(collection) || tagged('trail')
       ? 'trail'
-      : running !== 'unknown'
-        ? running
+      : byModel !== 'unknown' && byModel !== 'casual'
+        ? byModel
       : tagged('racing')
         ? 'race'
         : tagged('stability') || tagged('support')
           ? 'stability'
           : /road/.test(collection) || tagged('neutral')
             ? 'daily'
-            : 'unknown';
+            : byModel;
   return p.variants.flatMap((v) => {
     if (!v || !Number.isSafeInteger(v.id) || v.id <= 0 || typeof v.available !== 'boolean') return [];
     const options = [v.option1, v.option2, v.option3];

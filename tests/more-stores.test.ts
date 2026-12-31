@@ -71,7 +71,7 @@ describe('stores read page by page', () => {
     expect(foundPage('nike', nikeUrl)).toMatchObject({ name: 'Nike superblast 3 mens shoes', fit: 'men', shoe: true });
     expect(foundPage('zappos', 'https://www.zappos.com/p/hoka-kids-clifton-10-big-kid/product/1')?.fit).toBe('kids');
     for (const url of ['https://evil.example/t/a-mens-shoes-AbCd1234', 'https://www.nike.com/member/inbox', `${nikeUrl}?x=1`, 'not a url']) expect(foundPage('nike', url)).toBeNull();
-    expect([fitWord("Women's Dunk"), fitWord('mens'), fitWord('Classic Clog'), fitWord('Boys Grade School')]).toEqual(['women', 'men', 'unisex', 'kids']);
+    expect([fitWord("Women's Dunk"), fitWord('mens'), fitWord('Classic Clog'), fitWord('Boys Grade School'), fitWord('UA Lockdown 8 Pre-School Basketball Shoes')]).toEqual(['women', 'men', 'unisex', 'kids', 'kids']);
   });
   test('size labels', () => {
     expect(sizesOf('07.5', 'men')).toEqual([['men', '7.5']]);

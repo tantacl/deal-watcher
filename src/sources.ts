@@ -14,8 +14,8 @@ export const sources:Shop[] = [
  {id:'sportsdirect',name:'Sports Direct',url:'https://ie.sportsdirect.com',adapter:'catalogue',collections:[],sizeSystem:'unknown'},
  {id:'rwus',name:'Running Warehouse',url:'https://www.runningwarehouse.com',adapter:'catalogue',collections:[],sizeSystem:'US'},
  // The /en-us/ path pins US prices wherever the visitor is.
- {id:'altra',name:'Altra',url:'https://www.altrarunning.com/en-us',adapter:'shopify-us',collections:['mens-road-running-shoes','womens-road-running-shoes','mens-trail-running-shoes','womens-trail-running-shoes'],sizeSystem:'US'},
- {id:'heartbreak',name:'Heartbreak Hill Running Company',url:'https://heartbreak.run',adapter:'shopify-us',collections:['mens-footwear','womens-footwear'],sizeSystem:'US'},
+ {id:'altra',name:'Altra',url:'https://www.altrarunning.com/en-us',adapter:'shopify-us',collections:['mens-road-running-shoes','mens-trail-running-shoes'],sizeSystem:'US'},
+ {id:'heartbreak',name:'Heartbreak Hill Running Company',url:'https://heartbreak.run',adapter:'shopify-us',collections:['mens-footwear'],sizeSystem:'US'},
  {id:'fit2run',name:'Fit2Run',url:'https://www.fit2run.com',adapter:'shopify-us',collections:['mens-sale-footwear','asics-superblast','hoka-mens-footwear'],sizeSystem:'US'},
  {id:'runnersplus',name:'Runners Plus',url:'https://www.runnersplus.com',adapter:'shopify-us',collections:['mens-shoes'],sizeSystem:'US'},
  {id:'lukes',name:'Luke’s Locker',url:'https://lukeslocker.com',adapter:'shopify-us',collections:['asics','hoka'],sizeSystem:'US'},

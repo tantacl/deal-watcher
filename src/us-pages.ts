@@ -28,7 +28,7 @@ export const cents = (dollars: unknown) => {
 const plain = (s: string) => s.replace(/&quot;/g, '"').replace(/&#0?39;|&#x27;|&rsquo;/g, '’').replace(/&amp;/g, '&').replace(/&#174;|&reg;/g, '®').replace(/\s+/g, ' ').trim();
 const nameCase = (s: string) => s.toLowerCase().replace(/(^|[\s/(-])([a-z])/g, (_, gap: string, c: string) => gap + c.toUpperCase());
 export const fitWord = (s: string) =>
-  /\b(kids?|youth|junior|boys?|girls?|toddlers?|infants?|preschool|grade school|baby|big kid|little kid)\b/i.test(s) ? 'kids'
+  /\b(kids?|youth|junior|boys?|girls?|toddlers?|infants?|(?:pre|grade)[ -]?school|baby|big kid|little kid)\b/i.test(s) ? 'kids'
     : /\bwom[ae]n[’']?s?\b/i.test(s) ? (/\bm[ae]n[’']?s?\b/i.test(s) ? 'unisex' : 'women')
       : /\bm[ae]n[’']?s?\b/i.test(s) ? 'men' : 'unisex';
 const footwear = /\b(shoes?|sneakers?|boots?|booties|sandals?|slides?|clogs?|cleats?|slippers?|loafers?|oxfords?|moccasins?|mules?|flip flops?|trainers?)\b/i;

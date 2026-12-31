@@ -20,7 +20,10 @@ export interface Offer { id:string; source_id:string; product_id:string; title:s
 export interface Watch { id:string; owner_id:string; email:string; kind:string; query:string; category:string; fit:string; size_system:string; size:string; width?:string; colour:string; budget:number; min_discount:number; active:number; created_at:string; consent_at:string; }
 // A watch without a maximum price; shoes above this are never collected.
 export const anyPrice = 150000;
-export const categories = ['any','daily','stability','race','trail','boots','sandals'] as const;
+// "running" covers all four kinds of running shoe.
+export const isRunning=(type:string)=>['running','daily','stability','race','trail'].includes(type);
+export const categories = ['any','running','daily','stability','race','trail','basketball','casual','boots','sandals'];
+export const isType=(type:string,category:string)=>type==='any'||type===category||(type==='running'&&isRunning(category));
 export const freshCutoff = () => new Date(Date.now()-30*60*60*1000).toISOString();
 export const money = (cents:number,currency='EUR') => new Intl.NumberFormat(currency==='USD'?'en-US':'en-IE',{style:'currency',currency,minimumFractionDigits: cents%100 ? 2:0,maximumFractionDigits: cents%100 ? 2:0}).format(cents/100);
 export function discount(o:Pick<Offer,'price'|'reference_price'>) { return o.reference_price && o.reference_price>o.price ? Math.floor((o.reference_price-o.price)*100/o.reference_price):0; }
@@ -32,7 +35,7 @@ export function matches(w:Watch,o:Offer) {
   // Shops that don't mention a width are selling the standard one.
  if(w.width&&(o.width||'standard')!==w.width) return false;
  if(w.fit==='kids' ? o.fit!=='kids' : o.fit==='kids'||o.fit==='unknown'||(w.fit!=='any' && w.fit!==o.fit && o.fit!=='unisex')) return false;
-  if(w.kind==='category' && w.category!=='any' && w.category!==o.category) return false;
+  if(w.kind==='category' && !isType(w.category,o.category)) return false;
   if(w.kind==='brand' && w.query.toLowerCase()!==o.brand.toLowerCase()) return false;
   if(w.kind==='model') { // "Skyward X -2" means Skyward X but not Skyward X 2.
  const skipped=[...w.query.matchAll(/(?:^|\s)-(\S+)/g)].flatMap(m=>modelWords(m[1])),query=w.query.replace(/(^|\s)-\S+/g,' '),tokens=modelWords(query),titleTokens=modelWords(`${o.brand} ${o.title}`);if(skipped.some(t=>titleTokens.includes(t)))return false; if(!tokens.length || (!tokens.every(t=>titleTokens.includes(t)) && (shoeIdentity(o).confidence!=='normalized'||shoeIdentity({...o,title:query}).key!==shoeIdentity(o).key)))return false; }

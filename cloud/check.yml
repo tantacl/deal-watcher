@@ -64,6 +64,6 @@ jobs:
         run: |
           [ -f state.sqlite ] || exit 0
           git init --quiet --initial-branch=results
-          git add catalogue.json state.sqlite 2>/dev/null || git add state.sqlite
+          git add catalogue.json.gz state.sqlite 2>/dev/null || git add state.sqlite
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit --quiet -m "Latest check"
           for try in 1 2 3; do git push --quiet --force "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY.git" results && exit 0; sleep 5; done; exit 1

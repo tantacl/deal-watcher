@@ -4,7 +4,7 @@ import type { groupOffers } from './offer-groups';
 import { shoeIdentity } from './shoe-identity';
 import { widths, type Width } from './us-sizes';
 // What the private data repository holds. The page edits watches.json and
-// settings.json; each check writes catalogue.json.
+// settings.json; each check writes catalogue.json.gz.
 export type Group = ReturnType<typeof groupOffers>[number];
 export interface SavedWatch extends Pick<Watch, 'id' | 'kind' | 'query' | 'category' | 'fit' | 'size' | 'budget' | 'min_discount' | 'active' | 'created_at'> {
   width: string;
@@ -25,11 +25,11 @@ export interface Results {
 }
 export const maxWatches = 25;
 export function watchProblem(w: SavedWatch): string | null {
-  const size = Number(w.size);
-  if (!/^[\w-]{1,64}$/.test(w.id) || !['category', 'brand', 'model'].includes(w.kind) || !['men', 'women', 'kids', 'any'].includes(w.fit)) return 'Choose a shoe and a gender.';
-  if (!(categories as readonly string[]).includes(w.category)) return 'Choose a type of shoe.';
+  if (!/^[\w-]{1,64}$/.test(w.id) || !['category', 'brand', 'model'].includes(w.kind)) return 'Choose what to watch.';
+  if (w.fit !== 'men') return 'Only men’s shoes can be watched.';
+  if (!categories.includes(w.category)) return 'Choose a type of shoe.';
   if (typeof w.query !== 'string' || w.query.length > 100 || (w.kind !== 'category' && !w.query.trim())) return 'Enter the shoe’s name.';
-  if (!/^\d{1,2}(\.5)?$/.test(w.size) || size < (w.fit === 'kids' ? 0.5 : 2) || size > (w.fit === 'kids' ? 13.5 : 18)) return 'Choose a size.';
+  if (!/^\d{1,2}(\.5)?$/.test(w.size) || Number(w.size) < 4 || Number(w.size) > 18) return 'Choose a size.';
   if (w.width && !widths.includes(w.width as Width)) return 'Choose a width.';
   if (!Number.isInteger(w.budget) || w.budget < 1500 || (w.budget > 50000 && w.budget !== anyPrice)) return 'Enter a maximum price from $15 to $500.';
   if (!Number.isInteger(w.min_discount) || w.min_discount < 0 || w.min_discount > 90) return 'Enter a discount from 0 to 90%.';

@@ -31,7 +31,7 @@ describe('colorways', () => {
 describe('saved watches', () => {
   test('a good watch passes and unusable ones say why', () => {
     expect(watchProblem(watch)).toBeNull();
-    for (const bad of [{ query: ' ' }, { size: '11.3' }, { size: '40' }, { budget: 900 }, { budget: NaN }, { min_discount: 95 }, { budget: anyPrice }, { width: 'huge' }, { fit: 'dogs' }, { id: '../x' }]) expect(watchProblem({ ...watch, ...bad })).toBeString();
+    for (const bad of [{ query: ' ' }, { size: '11.3' }, { size: '40' }, { budget: 900 }, { budget: NaN }, { min_discount: 95 }, { budget: anyPrice }, { width: 'huge' }, { fit: 'women' }, { fit: 'kids' }, { size: '3' }, { category: 'shoes' }, { id: '../x' }]) expect(watchProblem({ ...watch, ...bad })).toBeString();
     expect(watchProblem({ ...watch, budget: anyPrice, min_discount: 30 })).toBeNull();
   });
   test('saved results still match watches, with the right link for each size', () => {

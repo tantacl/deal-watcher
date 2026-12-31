@@ -51,12 +51,13 @@
       <div class="title"><h1>Deals</h1><span id="deal-count" aria-live="polite"></span></div>
       <div class="filters" id="filters">
         <label class="wide">Shoe name<input type="search" id="f-search" placeholder="Any shoe" autocomplete="off" maxlength="60"></label>
-        <label>Gender<select id="f-fit"><option value="any">Everyone</option><option value="men">Men’s</option><option value="women">Women’s</option><option value="kids">Kids’</option></select></label>
         <label>US size<select id="f-size"><option value="any">Any size</option></select></label>
+        <label>Max price ($)<input type="number" id="f-max" inputmode="decimal" min="1" step="any" placeholder="Any price"></label>
+        <label class="type">Type<select id="f-type"><option value="any">Any type</option><option value="running">Running</option><option value="basketball">Basketball</option><option value="casual">Casual</option><option value="boots">Boots</option><option value="sandals">Sandals and slides</option></select></label>
+        <label class="type">Running type<select id="f-run"><option value="running">All running</option><option value="daily">Everyday running</option><option value="stability">Support / stability</option><option value="race">Speed and racing</option><option value="trail">Trail running</option></select></label>
         <details id="more-filters"><summary>More Filters</summary><div>
         <label>Store<select id="f-store"><option value="any">All stores</option></select></label>
         <label>Brand<select id="f-brand"><option value="any">Any brand</option></select></label>
-        <label>Type<select id="f-type"><option value="any">Any type</option><option value="boots">Boots</option><option value="sandals">Sandals and slides</option><option value="daily">Everyday running</option><option value="stability">Support / stability</option><option value="race">Speed and racing</option><option value="trail">Trail running</option></select></label>
         <label>Sort by<select id="f-sort"><option value="discount">Biggest discount</option><option value="price">Lowest price</option></select></label>
         </div></details>
       </div>
@@ -101,16 +102,19 @@
     <label class="field">What to watch<select name="kind"><option value="model">One shoe</option><option value="brand">A whole brand</option><option value="category">Any shoe</option></select></label>
     <label class="field" id="w-model">Shoe name<input name="model" maxlength="100" placeholder="Hoka Skyward X" list="names" autocomplete="off"><small>To skip a version, add it with a minus sign: “Hoka Skyward X -2”.</small></label><datalist id="names"></datalist>
     <label class="field" id="w-brand" hidden>Brand<select name="brand"></select></label>
-    <label class="field" id="w-type" hidden>Type<select name="category"><option value="any">Any type</option><option value="boots">Boots</option><option value="sandals">Sandals and slides</option><option value="daily">Everyday running</option><option value="stability">Support / stability</option><option value="race">Speed and racing</option><option value="trail">Trail running</option></select></label>
-    <div class="pair">
-      <label class="field">Gender<select name="fit"><option value="men">Men’s</option><option value="women">Women’s</option><option value="kids">Kids’</option><option value="any">Adults (any)</option></select></label>
-      <label class="field">US size<select name="size"></select></label>
+    <div class="pair" id="w-type" hidden>
+      <label class="field">Type<select name="category"><option value="any">Any type</option><option value="running">Running</option><option value="basketball">Basketball</option><option value="casual">Casual</option><option value="boots">Boots</option><option value="sandals">Sandals and slides</option></select></label>
+      <label class="field">Running type<select name="run"><option value="running">All running</option><option value="daily">Everyday running</option><option value="stability">Support / stability</option><option value="race">Speed and racing</option><option value="trail">Trail running</option></select></label>
     </div>
-    <label class="field">Width<select name="width"><option value="standard">Standard (men’s D, women’s B)</option><option value="wide">Wide (men’s 2E, women’s D)</option><option value="xwide">Extra wide</option><option value="narrow">Narrow</option><option value="">Any width</option></select></label>
+    <div class="pair">
+      <label class="field">US men’s size<select name="size"></select></label>
+      <label class="field">Width<select name="width"><option value="standard">Standard (D)</option><option value="wide">Wide (2E)</option><option value="xwide">Extra wide</option><option value="narrow">Narrow</option><option value="">Any width</option></select></label>
+    </div>
     <div class="pair">
       <label class="field">Maximum price ($)<input name="budget" type="number" inputmode="decimal" min="15" max="500" step="any" placeholder="Any price"></label>
       <label class="field">Minimum % off<input name="min_discount" type="number" inputmode="numeric" min="0" max="90" step="1" placeholder="Any discount"></label>
     </div>
+    <p class="note" id="watch-now" hidden></p>
     <p class="note">Fill in one or both. With both, a deal has to meet both. Every color counts, and prices exclude shipping.</p>
     <p class="error" id="watch-error" role="alert"></p>
     <button class="primary full" type="submit">Save the Watch</button>
@@ -121,10 +125,10 @@
     <div class="title"><h2 id="bid-title">Add a bid</h2><button type="button" class="close" data-action="close" aria-label="Close">×</button></div>
     <label class="field">StockX link<input name="link" inputmode="url" maxlength="600" placeholder="https://stockx.com/…" autocomplete="off" autocapitalize="off" spellcheck="false"><small>Open the exact shoe and color on stockx.com and copy its address.</small></label>
     <div class="pair">
-      <label class="field">Gender<select name="fit"><option value="men">Men’s</option><option value="women">Women’s</option></select></label>
-      <label class="field">US size<select name="size"></select></label>
+      <label class="field">US men’s size<select name="size"></select></label>
+      <label class="field">Your bid ($)<input name="amount" type="number" inputmode="numeric" min="1" max="10000" step="1"></label>
     </div>
-    <label class="field">Your bid ($)<input name="amount" type="number" inputmode="numeric" min="1" max="10000" step="1"><small>The amount you bid on StockX, before fees and shipping.</small></label>
+    <p class="note">Enter the amount you bid on StockX, before fees and shipping.</p>
     <p class="error" id="bid-error" role="alert"></p>
     <button class="primary full" type="submit">Save the Bid</button>
   </form>

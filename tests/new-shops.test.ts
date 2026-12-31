@@ -151,6 +151,17 @@ test('a full check skips unconnected marketplaces and keeps no old marketplace p
     expect(kept).toEqual([{ price: 10999 }]);
   } finally { pages.mockRestore(); }
 });
+test('a US check leaves out women’s shoes', async () => {
+  const pages = spyOn(http, 'retailerPage').mockImplementation(async () => { throw new http.RetailerRequestError('Retailer HTTP 503', true); });
+  try {
+    const e = await env([watch], { STOCKX: undefined }), listings: Record<string, string> = { m: 'Men', w: 'Women' };
+    reply = (url) => (url.pathname.endsWith('/search') ? { itemSummaries: Object.keys(listings).map((id) => item({ itemId: id })) } : item({ itemId: url.pathname.split('/').pop()! }, { Department: listings[url.pathname.split('/').pop()!] }));
+    expect((await collectMarketplace(e, { id: 'ebay', name: 'eBay' }, now)).offers.map((o) => o.fit).sort()).toEqual(['men', 'women']);
+    await scan(e);
+    const kept = (await e.DB.prepare("SELECT fit FROM offer_snapshots WHERE source_id='ebay' ORDER BY fit").all<{ fit: string }>()).results;
+    expect(kept.map((o) => o.fit)).toEqual(['men']);
+  } finally { pages.mockRestore(); }
+});
 test('a refused key is reported, not retried as an empty shop', async () => {
   const e = await env();
   fetching.mockImplementation((async () => new Response('', { status: 401 })) as unknown as typeof fetch);
